@@ -12,6 +12,7 @@ static void OSTask_10ms(void *pvParameters)
     while(1)
     {
         UART_MainFunction();
+        CLI_MainFunction();
 
         vTaskDelay(MTASK_DELAY_10_MS);
     }

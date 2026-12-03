@@ -31,14 +31,41 @@ extern "C" {
 /*==================================================================================================
 *                              TYPEDEFS (STRUCTURES, UNIONS, ENUMS)
 ==================================================================================================*/
+/*!
+ * @brief   One entry of the CLI command table.
+ */
+typedef struct
+{
+    const char *name;                           /* Command name typed by the user. */
+    const char *help;                           /* One line help shown by "help". */
+    void (*handler)(const char *argStr);        /* Command body, argStr is the raw argument string. */
+} Cli_CmdType;
+
+enum
+{
+    CLI_LINE_MAX            = 64U,      /* Max characters kept for one command line. */
+    CLI_ARG_MAX             = 16U,      /* Max characters kept for one command argument. */
+    CLI_PRINT_MAX           = 128U,     /* Max characters of one formatted output. */
+    CLI_TX_BUF_MAX          = 256U,     /* Size of the output queue, keeps one page of text. */
+    CLI_TX_CHUNK_MAX        = 32U,      /* Max bytes pushed to the UART Tx-FIFO in one cycle. */
+    CLI_ESC_SKIP_NUM        = 2U,       /* ESC sequence "ESC [ x": the two bytes after ESC are dropped. */
+    CLI_REBOOT_DELAY_CYCLES = 20U       /* Cycles waited before reset, so the queued text is flushed. */
+};
 
 /*==================================================================================================
 *                                 GLOBAL VARIABLE DECLARATIONS
 ==================================================================================================*/
-
+extern boolean Cli_IsRebootPending;
+extern uint16 Cli_RebootCycles;
+extern const Cli_CmdType Cli_CmdTable[];
 /*==================================================================================================
 *                                     FUNCTION PROTOTYPES
 ==================================================================================================*/
+boolean Cli_IsPrefix(const char *pcName, const char *pcCmd);
+boolean Cli_IsEqual(const char *pcName, const char *pcArg);
+boolean Cli_ArgGet(const char *pcArgs, uint8 argIdx, char *pcOut, uint16 outMax);
+void Cli_ListCommands(const char *pcFilter);
+
 /*!
  * @brief       Reset the CLI and print the banner.
  * @details     Called once before the scheduler starts; CLI_MainFunction()

@@ -48,6 +48,7 @@
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/include&quot;"/>
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/Sysctrl&quot;"/>
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/OS&quot;"/>
+									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/CLI&quot;"/>
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/Uart&quot;"/>
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/generate\include&quot;"/>
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/generate\src&quot;"/>
@@ -280,6 +281,7 @@
 						</toolChain>
 					</folderInfo>
 					<sourceEntries>
+						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers_LX/CLI"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers_LX/OS"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers_LX/Sysctrl"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers_LX/Uart"/>

@@ -33,30 +33,10 @@ extern "C"{
 /*==================================================================================================
 *                      LOCAL TYPEDEFS(STRUCTURES, UNIONS, ENUMS) OR MACROS
 ==================================================================================================*/
-/*!
- * @brief   One entry of the CLI command table.
- */
-typedef struct
-{
-    const char *name;                           /* Command name typed by the user. */
-    const char *help;                           /* One line help shown by "help". */
-    void (*handler)(const char *argStr);        /* Command body, argStr is the raw argument string. */
-} Cli_CmdType;
 
 /*==================================================================================================
 *                                 LOCAL CONSTANTS OR VARIABLES
 ==================================================================================================*/
-enum
-{
-    CLI_LINE_MAX            = 64U,      /* Max characters kept for one command line. */
-    CLI_ARG_MAX             = 16U,      /* Max characters kept for one command argument. */
-    CLI_PRINT_MAX           = 128U,     /* Max characters of one formatted output. */
-    CLI_TX_BUF_MAX          = 256U,     /* Size of the output queue, keeps one page of text. */
-    CLI_TX_CHUNK_MAX        = 32U,      /* Max bytes pushed to the UART Tx-FIFO in one cycle. */
-    CLI_ESC_SKIP_NUM        = 2U,       /* ESC sequence "ESC [ x": the two bytes after ESC are dropped. */
-    CLI_REBOOT_DELAY_CYCLES = 20U       /* Cycles waited before reset, so the queued text is flushed. */
-};
-
 static const char Cli_BannerMsg[] =
     "\r\n"
     "========== LX-Play CLI V1.0 ==========\r\n"
@@ -77,39 +57,14 @@ static uint16 Cli_TxHead = 0U;
 static uint16 Cli_TxTail = 0U;
 
 static boolean Cli_IsStarted = false;
-static boolean Cli_IsRebootPending = false;
-static uint16 Cli_RebootCycles = 0U;
-
 /*==================================================================================================
 *                            LOCAL FUNCTION DECLARATIONS
 ==================================================================================================*/
 static char Cli_ToLower(char ch);
-static boolean Cli_IsPrefix(const char *pcName, const char *pcCmd);
-static boolean Cli_IsEqual(const char *pcName, const char *pcArg);
-static boolean Cli_ArgGet(const char *pcArgs, uint8 argIdx, char *pcOut, uint16 outMax);
 static boolean Cli_TxPush(const char *pcStr, uint16 len);
 static void Cli_TxDrain(void);
-static void Cli_ListCommands(const char *pcFilter);
 static void Cli_ExecLine(const char *pcLine);
 static void Cli_RxChar(uint8 ch);
-
-static void Cli_Cmd_Help(const char *argStr);
-static void Cli_Cmd_Ver(const char *argStr);
-static void Cli_Cmd_Led(const char *argStr);
-static void Cli_Cmd_Uptime(const char *argStr);
-static void Cli_Cmd_Reboot(const char *argStr);
-
-/* Command table, terminated by a NULL row. */
-static const Cli_CmdType Cli_CmdTable[] =
-{
-    { "help",   "list all commands",                        Cli_Cmd_Help   },
-    { "ver",    "show firmware and core clock",             Cli_Cmd_Ver    },
-    { "led",    "led <red|green|blue> <on|off|toggle>",     Cli_Cmd_Led    },
-    { "uptime", "show up time and free RTOS heap",          Cli_Cmd_Uptime },
-    { "reboot", "reset the MCU",                            Cli_Cmd_Reboot },
-    { NULL_PTR, NULL_PTR,                                   NULL_PTR       }
-};
-
 /*==================================================================================================
 *                                         LOCAL FUNCTIONS
 ==================================================================================================*/
@@ -131,148 +86,6 @@ static char Cli_ToLower(char ch)
     }
 
     return retCh;
-}
-
-/*!
- * @brief       Case-insensitive prefix match, used to dispatch commands.
- *
- * @param[in]   pcName: Full command name from the table.
- * @param[in]   pcCmd:  Command word typed by the user.
- * @param[out]  void
- *
- * @return      true:   pcCmd is a prefix of pcName.
- *              false:  Not matched.
- */
-static boolean Cli_IsPrefix(const char *pcName, const char *pcCmd)
-{
-    boolean retVal = true;
-    const char *pcNameCur = pcName;
-    const char *pcCmdCur = pcCmd;
-
-    while(('\0' != *pcCmdCur) && (true == retVal))
-    {
-        if(('\0' == *pcNameCur) || (Cli_ToLower(*pcNameCur) != Cli_ToLower(*pcCmdCur)))
-        {
-            retVal = false;
-        }
-        else
-        {
-            pcNameCur++;
-            pcCmdCur++;
-        }
-    }
-
-    return retVal;
-}
-
-/*!
- * @brief       Case-insensitive full match, used to check command options.
- *
- * @param[in]   pcName: Expected option name.
- * @param[in]   pcArg:  Option typed by the user.
- * @param[out]  void
- *
- * @return      true:   Complete equality.
- *              false:  Not matched.
- */
-static boolean Cli_IsEqual(const char *pcName, const char *pcArg)
-{
-    boolean retVal = true;
-    const char *pcNameCur = pcName;
-    const char *pcArgCur = pcArg;
-
-    while(('\0' != *pcNameCur) && ('\0' != *pcArgCur) && (true == retVal))
-    {
-        if(Cli_ToLower(*pcNameCur) != Cli_ToLower(*pcArgCur))
-        {
-            retVal = false;
-        }
-        else
-        {
-            pcNameCur++;
-            pcArgCur++;
-        }
-    }
-
-    if(('\0' != *pcNameCur) || ('\0' != *pcArgCur))
-    {
-        retVal = false;
-    }
-
-    return retVal;
-}
-
-/*!
- * @brief       Get the Nth blank separated argument of a command line.
- *
- * @param[in]   pcArgs: Argument string, the part after the command word.
- * @param[in]   argIdx: Index of the wanted argument, 0 for the first one.
- * @param[in]   outMax: Size of the output buffer.
- * @param[out]  pcOut:  Buffer receiving the argument, always '\0' terminated.
- *
- * @return      true:   Argument found.
- *              false:  Argument missing or buffer too small.
- */
-static boolean Cli_ArgGet(const char *pcArgs, uint8 argIdx, char *pcOut, uint16 outMax)
-{
-    boolean retVal = true;
-    const char *pcCur = pcArgs;
-    uint8 curIdx = 0U;
-    uint16 outLen = 0U;
-
-    if((NULL_PTR == pcArgs) || (NULL_PTR == pcOut) || (outMax < 2U))
-    {
-        retVal = false;
-    }
-    else
-    {
-        /* Skip the leading arguments. */
-        while((curIdx < argIdx) && (true == retVal))
-        {
-            while(' ' == *pcCur)
-            {
-                pcCur++;
-            }
-
-            if('\0' == *pcCur)
-            {
-                retVal = false;
-            }
-            else
-            {
-                while(('\0' != *pcCur) && (' ' != *pcCur))
-                {
-                    pcCur++;
-                }
-
-                curIdx++;
-            }
-        }
-    }
-
-    if(true == retVal)
-    {
-        while(' ' == *pcCur)
-        {
-            pcCur++;
-        }
-
-        while(('\0' != *pcCur) && (' ' != *pcCur) && (outLen < (uint16)(outMax - 1U)))
-        {
-            pcOut[outLen] = *pcCur;
-            outLen++;
-            pcCur++;
-        }
-
-        pcOut[outLen] = '\0';
-
-        if(0U == outLen)
-        {
-            retVal = false;
-        }
-    }
-
-    return retVal;
 }
 
 /*!
@@ -332,28 +145,6 @@ static void Cli_TxDrain(void)
     if(num > 0U)
     {
         (void)UART_Write((const uint8 *)acChunk, num);
-    }
-}
-
-/*!
- * @brief       Print the command table, optionally filtered by a prefix.
- *
- * @param[in]   pcFilter: Prefix to match, NULL_PTR prints every command.
- * @param[out]  void
- *
- * @return      void
- */
-static void Cli_ListCommands(const char *pcFilter)
-{
-    uint16 idx = 0U;
-
-    while(NULL_PTR != Cli_CmdTable[idx].name)
-    {
-        if((NULL_PTR == pcFilter) || (true == Cli_IsPrefix(Cli_CmdTable[idx].name, pcFilter)))
-        {
-            (void)CLI_Printf("  %s - %s\r\n", Cli_CmdTable[idx].name, Cli_CmdTable[idx].help);
-        }
-        idx++;
     }
 }
 
@@ -493,143 +284,174 @@ static void Cli_RxChar(uint8 ch)
     }
 }
 
-/*!
- * @brief       Command "help": list every registered command.
- *
- * @param[in]   argStr: Raw argument string, unused.
- * @param[out]  void
- *
- * @return      void
- */
-static void Cli_Cmd_Help(const char *argStr)
-{
-    (void)argStr;
-
-    (void)CLI_Printf("Available commands:\r\n");
-    Cli_ListCommands(NULL_PTR);
-}
-
-/*!
- * @brief       Command "ver": show firmware and core clock information.
- *
- * @param[in]   argStr: Raw argument string, unused.
- * @param[out]  void
- *
- * @return      void
- */
-static void Cli_Cmd_Ver(const char *argStr)
-{
-    (void)argStr;
-
-    (void)CLI_Printf("Firmware : LX_Play_S32K358 M7_0_0 CLI V1.0\r\n");
-    (void)CLI_Printf("Build    : %s %s\r\n", __DATE__, __TIME__);
-    (void)CLI_Printf("Core     : Cortex-M7 @ %lu MHz\r\n",
-                     (unsigned long)(configCPU_CLOCK_HZ / 1000000U));
-}
-
-/*!
- * @brief       Command "led": drive one on-board RGB LED.
- * @details     Usage: led <red|green|blue> <on|off|toggle>
- *
- * @param[in]   argStr: Raw argument string.
- * @param[out]  void
- *
- * @return      void
- */
-static void Cli_Cmd_Led(const char *argStr)
-{
-    char acColor[CLI_ARG_MAX];
-    char acAction[CLI_ARG_MAX];
-    uint16 channel = 0U;
-    boolean isColorOk = true;
-
-    if((false == Cli_ArgGet(argStr, 0U, acColor, (uint16)CLI_ARG_MAX)) ||
-       (false == Cli_ArgGet(argStr, 1U, acAction, (uint16)CLI_ARG_MAX)))
-    {
-        (void)CLI_Printf("Usage: led <red|green|blue> <on|off|toggle>\r\n");
-        return;
-    }
-
-    if(true == Cli_IsPrefix("green", acColor))
-    {
-        channel = (uint16)DioConf_DioChannel_LED0_GREEN;
-    }
-    else if(true == Cli_IsPrefix("red", acColor))
-    {
-        channel = (uint16)DioConf_DioChannel_LED0_RED;
-    }
-    else if(true == Cli_IsPrefix("blue", acColor))
-    {
-        channel = (uint16)DioConf_DioChannel_LED0_BLUE;
-    }
-    else
-    {
-        isColorOk = false;
-        (void)CLI_Printf("Unknown LED: %s\r\n", acColor);
-    }
-
-    if(true == isColorOk)
-    {
-        if(true == Cli_IsEqual("on", acAction))
-        {
-            Dio_WriteChannel((Dio_ChannelType)channel, STD_HIGH);
-        }
-        else if(true == Cli_IsEqual("off", acAction))
-        {
-            Dio_WriteChannel((Dio_ChannelType)channel, STD_LOW);
-        }
-        else if(true == Cli_IsEqual("toggle", acAction))
-        {
-            (void)Dio_FlipChannel((Dio_ChannelType)channel);
-        }
-        else
-        {
-            (void)CLI_Printf("Unknown action: %s\r\n", acAction);
-        }
-    }
-}
-
-/*!
- * @brief       Command "uptime": show system up time and free RTOS heap.
- *
- * @param[in]   argStr: Raw argument string, unused.
- * @param[out]  void
- *
- * @return      void
- */
-static void Cli_Cmd_Uptime(const char *argStr)
-{
-    TickType_t ticks = xTaskGetTickCount();
-    unsigned long upMs = (unsigned long)((ticks * 1000U) / (TickType_t)configTICK_RATE_HZ);
-
-    (void)argStr;
-
-    (void)CLI_Printf("Uptime  : %lu ms (%lu s)\r\n", upMs, upMs / 1000U);
-    (void)CLI_Printf("FreeRam : %lu bytes\r\n", (unsigned long)xPortGetFreeHeapSize());
-}
-
-/*!
- * @brief       Command "reboot": request a functional reset.
- * @details     The reset is deferred, so the confirmation text already queued
- *              is sent out before the MCU restarts.
- *
- * @param[in]   argStr: Raw argument string, unused.
- * @param[out]  void
- *
- * @return      void
- */
-static void Cli_Cmd_Reboot(const char *argStr)
-{
-    (void)argStr;
-
-    (void)CLI_Printf("Rebooting...\r\n");
-    Cli_RebootCycles = (uint16)CLI_REBOOT_DELAY_CYCLES;
-    Cli_IsRebootPending = true;
-}
-
 /*==================================================================================================
 *                                        GLOBAL FUNCTIONS
 ==================================================================================================*/
+
+/*!
+ * @brief       Case-insensitive prefix match, used to dispatch commands.
+ *
+ * @param[in]   pcName: Full command name from the table.
+ * @param[in]   pcCmd:  Command word typed by the user.
+ * @param[out]  void
+ *
+ * @return      true:   pcCmd is a prefix of pcName.
+ *              false:  Not matched.
+ */
+boolean Cli_IsPrefix(const char *pcName, const char *pcCmd)
+{
+    boolean retVal = true;
+    const char *pcNameCur = pcName;
+    const char *pcCmdCur = pcCmd;
+
+    while(('\0' != *pcCmdCur) && (true == retVal))
+    {
+        if(('\0' == *pcNameCur) || (Cli_ToLower(*pcNameCur) != Cli_ToLower(*pcCmdCur)))
+        {
+            retVal = false;
+        }
+        else
+        {
+            pcNameCur++;
+            pcCmdCur++;
+        }
+    }
+
+    return retVal;
+}
+
+/*!
+ * @brief       Case-insensitive full match, used to check command options.
+ *
+ * @param[in]   pcName: Expected option name.
+ * @param[in]   pcArg:  Option typed by the user.
+ * @param[out]  void
+ *
+ * @return      true:   Complete equality.
+ *              false:  Not matched.
+ */
+boolean Cli_IsEqual(const char *pcName, const char *pcArg)
+{
+    boolean retVal = true;
+    const char *pcNameCur = pcName;
+    const char *pcArgCur = pcArg;
+
+    while(('\0' != *pcNameCur) && ('\0' != *pcArgCur) && (true == retVal))
+    {
+        if(Cli_ToLower(*pcNameCur) != Cli_ToLower(*pcArgCur))
+        {
+            retVal = false;
+        }
+        else
+        {
+            pcNameCur++;
+            pcArgCur++;
+        }
+    }
+
+    if(('\0' != *pcNameCur) || ('\0' != *pcArgCur))
+    {
+        retVal = false;
+    }
+
+    return retVal;
+}
+
+/*!
+ * @brief       Get the Nth blank separated argument of a command line.
+ *
+ * @param[in]   pcArgs: Argument string, the part after the command word.
+ * @param[in]   argIdx: Index of the wanted argument, 0 for the first one.
+ * @param[in]   outMax: Size of the output buffer.
+ * @param[out]  pcOut:  Buffer receiving the argument, always '\0' terminated.
+ *
+ * @return      true:   Argument found.
+ *              false:  Argument missing or buffer too small.
+ */
+boolean Cli_ArgGet(const char *pcArgs, uint8 argIdx, char *pcOut, uint16 outMax)
+{
+    boolean retVal = true;
+    const char *pcCur = pcArgs;
+    uint8 curIdx = 0U;
+    uint16 outLen = 0U;
+
+    if((NULL_PTR == pcArgs) || (NULL_PTR == pcOut) || (outMax < 2U))
+    {
+        retVal = false;
+    }
+    else
+    {
+        /* Skip the leading arguments. */
+        while((curIdx < argIdx) && (true == retVal))
+        {
+            while(' ' == *pcCur)
+            {
+                pcCur++;
+            }
+
+            if('\0' == *pcCur)
+            {
+                retVal = false;
+            }
+            else
+            {
+                while(('\0' != *pcCur) && (' ' != *pcCur))
+                {
+                    pcCur++;
+                }
+
+                curIdx++;
+            }
+        }
+    }
+
+    if(true == retVal)
+    {
+        while(' ' == *pcCur)
+        {
+            pcCur++;
+        }
+
+        while(('\0' != *pcCur) && (' ' != *pcCur) && (outLen < (uint16)(outMax - 1U)))
+        {
+            pcOut[outLen] = *pcCur;
+            outLen++;
+            pcCur++;
+        }
+
+        pcOut[outLen] = '\0';
+
+        if(0U == outLen)
+        {
+            retVal = false;
+        }
+    }
+
+    return retVal;
+}
+
+/*!
+ * @brief       Print the command table, optionally filtered by a prefix.
+ *
+ * @param[in]   pcFilter: Prefix to match, NULL_PTR prints every command.
+ * @param[out]  void
+ *
+ * @return      void
+ */
+void Cli_ListCommands(const char *pcFilter)
+{
+    uint16 idx = 0U;
+
+    while(NULL_PTR != Cli_CmdTable[idx].name)
+    {
+        if((NULL_PTR == pcFilter) || (true == Cli_IsPrefix(Cli_CmdTable[idx].name, pcFilter)))
+        {
+            (void)CLI_Printf("  %s - %s\r\n", Cli_CmdTable[idx].name, Cli_CmdTable[idx].help);
+        }
+        idx++;
+    }
+}
+
 /*!
  * @brief       Formatted console output, queued and sent by the UART driver.
  *
