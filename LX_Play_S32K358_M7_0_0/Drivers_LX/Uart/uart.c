@@ -348,10 +348,14 @@ void LPUART_Event_Callback(uint8 HwInstance, Uart_EventType Event)
     {
         Uart_Flag_TxBusy = false;
     }
-    else /* UART_EVENT_ERROR */
+    else if (Event == UART_EVENT_ERROR)
     {
         /* Reload the Rx data buffer. */
         (void)Uart_AsyncReceive(UART_CHANNEL_6, &lpuart6_Rx_Dma[0], UART_RX_DMA_MAX);
+    }
+    else
+    {
+        /* Do Nothing. */
     }
 }
 

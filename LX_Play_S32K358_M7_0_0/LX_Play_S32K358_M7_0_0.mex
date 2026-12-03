@@ -91,13 +91,7 @@
          </functions_list>
       </pins>
       <clocks name="Clocks" version="19.0" enabled="true" update_project_code="true">
-         <generated_project_files>
-            <file path="generate/include/Clock_Ip_Cfg.h" update_enabled="true"/>
-            <file path="generate/include/Clock_Ip_Cfg_Defines.h" update_enabled="true"/>
-            <file path="generate/include/Clock_Ip_PBcfg.h" update_enabled="true"/>
-            <file path="generate/src/Clock_Ip_Cfg.c" update_enabled="true"/>
-            <file path="generate/src/Clock_Ip_PBcfg.c" update_enabled="true"/>
-         </generated_project_files>
+         <generated_project_files/>
          <clocks_profile>
             <processor_version>0.0.0</processor_version>
          </clocks_profile>
@@ -136,16 +130,6 @@
                      </feature>
                      <feature name="direction" evaluation="">
                         <data>OUTPUT</data>
-                     </feature>
-                  </dependency>
-                  <dependency resourceType="SWComponent" resourceId="platform.driver.clock" description="Clocks initialization requires the CLOCK Driver in the project." problem_level="2" source="Clocks:ClockConfig0">
-                     <feature name="enabled" evaluation="equal" configuration="M7_0_0">
-                        <data>true</data>
-                     </feature>
-                  </dependency>
-                  <dependency resourceType="SWComponent" resourceId="platform.driver.clock" description="Clocks initialization requires the CLOCK Driver in the project." problem_level="2" source="Clocks:ClockConfig0">
-                     <feature name="enabled" evaluation="equal" configuration="M7_0_2">
-                        <data>true</data>
                      </feature>
                   </dependency>
                </dependencies>
@@ -697,9 +681,9 @@
                            <setting name="OsIfSoftwareSemaphoredEnable" value="false"/>
                            <struct name="OsIfOperatingSystemType">
                               <setting name="Name" value="OsIfOperatingSystemType"/>
-                              <setting name="Choice" value="OsIfBaremetalType"/>
-                              <struct name="OsIfBaremetalType">
-                                 <setting name="Name" value="OsIfOperatingSystemType"/>
+                              <setting name="Choice" value="OsIfFreeRtosType"/>
+                              <struct name="OsIfFreeRtosType" quick_selection="Default">
+                                 <setting name="Name" value=""/>
                               </struct>
                            </struct>
                            <array name="OsIfEcucPartitionRef"/>
@@ -708,9 +692,7 @@
                                  <setting name="Name" value="OsIfCounterConfig_0"/>
                                  <array name="OsIfCounterEcucPartitionRef"/>
                                  <array name="OsIfSystemTimerClockRef"/>
-                                 <array name="OsIfSystemTimerClockFreq">
-                                    <setting name="0" value="48000000"/>
-                                 </array>
+                                 <array name="OsIfSystemTimerClockFreq"/>
                                  <array name="OsIfOsCounterRef"/>
                               </struct>
                            </array>
@@ -3405,8 +3387,8 @@
                            <setting name="DisableUartRuntimeErrorDetect" value="false"/>
                            <setting name="UartMultipartitionSupport" value="false"/>
                            <setting name="UartEnableUserModeSupport" value="false"/>
-                           <setting name="UartTimeoutMethod" value="OSIF_COUNTER_DUMMY"/>
-                           <setting name="UartTimeoutDuration" value="0"/>
+                           <setting name="UartTimeoutMethod" value="OSIF_COUNTER_SYSTEM"/>
+                           <setting name="UartTimeoutDuration" value="500"/>
                            <setting name="UartDmaEnable" value="true"/>
                            <setting name="UartVersionInfoApi" value="false"/>
                            <array name="UartEcucPartitionRef"/>

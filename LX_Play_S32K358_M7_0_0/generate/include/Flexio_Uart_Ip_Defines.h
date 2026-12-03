@@ -87,10 +87,10 @@ extern "C"{
 #define FLEXIO_UART_IP_NUMBER_OF_INSTANCES              (1U)
 
 /* @brief Uart Osif source counter. This parameter is used to select between different OsIf counter implementation */
-#define FLEXIO_UART_IP_TIMEOUT_TYPE                     (OSIF_COUNTER_DUMMY)
+#define FLEXIO_UART_IP_TIMEOUT_TYPE                     (OSIF_COUNTER_SYSTEM)
 
 /* @brief Number of loops before returning STATUS_TIMEOUT.*/
-#define FLEXIO_UART_IP_TIMEOUT_VALUE_US                 (0U)
+#define FLEXIO_UART_IP_TIMEOUT_VALUE_US                 (500U)
 
 
 /*==================================================================================================

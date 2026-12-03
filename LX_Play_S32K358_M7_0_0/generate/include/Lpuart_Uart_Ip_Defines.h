@@ -82,10 +82,10 @@ extern "C"{
 #define LPUART_UART_IP_NUMBER_OF_INSTANCES      (1U)
 
 /* @brief Uart Osif source counter. This parameter is used to select between different OsIf counter implementation */
-#define LPUART_UART_IP_TIMEOUT_TYPE             (OSIF_COUNTER_DUMMY)
+#define LPUART_UART_IP_TIMEOUT_TYPE             (OSIF_COUNTER_SYSTEM)
 
 /* @brief Number of loops before returning STATUS_TIMEOUT.*/
-#define LPUART_UART_IP_TIMEOUT_VALUE_US         (0U)
+#define LPUART_UART_IP_TIMEOUT_VALUE_US         (500U)
 
 /* @brief Lpuart DMA support */
 #define LPUART_UART_IP_HAS_DMA_ENABLED          (STD_ON)
