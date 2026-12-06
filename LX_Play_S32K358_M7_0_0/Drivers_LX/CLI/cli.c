@@ -29,6 +29,7 @@ extern "C"{
 #include <stdio.h>
 #include <string.h>
 #include "cli.h"
+#include "sbc_cli.h"
 #include "Power_Ip_MC_ME.h"
 /*==================================================================================================
 *                      LOCAL TYPEDEFS(STRUCTURES, UNIONS, ENUMS) OR MACROS
@@ -51,7 +52,7 @@ enum
     CLI_LINE_MAX            = 64U,      /* Max characters kept for one command line. */
     CLI_ARG_MAX             = 16U,      /* Max characters kept for one command argument. */
     CLI_PRINT_MAX           = 128U,     /* Max characters of one formatted output. */
-    CLI_TX_BUF_MAX          = 256U,     /* Size of the output queue, keeps one page of text. */
+    CLI_TX_BUF_MAX          = 1024U,    /* Size of the output queue, keeps one page of text. */
     CLI_TX_CHUNK_MAX        = 32U,      /* Max bytes pushed to the UART Tx-FIFO in one cycle. */
     CLI_ESC_SKIP_NUM        = 2U,       /* ESC sequence "ESC [ x": the two bytes after ESC are dropped. */
     CLI_REBOOT_DELAY_CYCLES = 20U       /* Cycles waited before reset, so the queued text is flushed. */
@@ -107,6 +108,7 @@ static const Cli_CmdType Cli_CmdTable[] =
     { "led",    "led <red|green|blue> <on|off|toggle>",     Cli_Cmd_Led    },
     { "uptime", "show up time and free RTOS heap",          Cli_Cmd_Uptime },
     { "reboot", "reset the MCU",                            Cli_Cmd_Reboot },
+    { "sbc",    "sbc debug shell, type 'sbc' for usage",    SBC_CliHandler },
     { NULL_PTR, NULL_PTR,                                   NULL_PTR       }
 };
 

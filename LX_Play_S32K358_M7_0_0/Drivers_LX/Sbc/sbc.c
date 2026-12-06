@@ -75,7 +75,6 @@ static void SBC_PerformReset(void)
     }
 }
 
-#if (STD_ON == SBC_CFG_USE_CLI_LOG)
 /*!
  * @brief       Return a printable name of an SBC event.
  *
@@ -84,12 +83,13 @@ static void SBC_PerformReset(void)
  *
  * @return      Constant string.
  */
-static const char * SBC_GetEventName(SBC_EventType event)
+const char * SBC_GetEventName(SBC_EventType event)
 {
     const char *name;
 
     switch (event)
     {
+        case SBC_EVENT_NONE:                 name = "none";                      break;
         case SBC_EVENT_RESET_CAUSE_RSTB:     name = "reset cause RSTB";          break;
         case SBC_EVENT_FS0B_ASSERTED:        name = "FS0B asserted";             break;
         case SBC_EVENT_SPI_DIAGNOSTIC:       name = "SPI safety diagnostic";     break;
@@ -110,7 +110,6 @@ static const char * SBC_GetEventName(SBC_EventType event)
 
     return name;
 }
-#endif /* (STD_ON == SBC_CFG_USE_CLI_LOG) */
 
 /*!
  * @brief       Register and report one event.
@@ -458,6 +457,7 @@ static void SBC_CheckResetReason(void)
 
     if (0U != (safeIos1 & SBC_FS26_FS_RSTB_EVENT_MASK))
     {
+        Sbc_Status.resetCauseRstb = TRUE;
         SBC_RaiseEvent(SBC_EVENT_RESET_CAUSE_RSTB, safeIos1);
         /* Clear the latched reset event. */
         (void)SbcFs26_WriteFsReg(SBC_FS26_FS_SAFE_IOS_1_ADDR, SBC_FS26_FS_RSTB_EVENT_MASK);
@@ -592,6 +592,7 @@ void SBC_Init(void)
 
     Sbc_Status.state = SBC_STATE_INIT;
     Sbc_Status.initComplete = FALSE;
+    Sbc_Status.resetCauseRstb = FALSE;
 
     /* Transport first: the SBC is the SPI master's only device. */
     if (E_OK != SBC_Spi_Init())
@@ -789,6 +790,15 @@ Std_ReturnType SBC_ReadRegister(boolean isFailSafe, uint8 addr, uint16 *pData)
         return SbcFs26_ReadFsReg(addr, pData);
     }
     return SbcFs26_ReadMainReg(addr, pData);
+}
+
+Std_ReturnType SBC_WriteRegister(boolean isFailSafe, uint8 addr, uint16 data)
+{
+    if (TRUE == isFailSafe)
+    {
+        return SbcFs26_WriteFsReg(addr, data);
+    }
+    return SbcFs26_WriteMainReg(addr, data);
 }
 
 /* Weak default implementation: override it to transmit the SBC messages on CAN. */

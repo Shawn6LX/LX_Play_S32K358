@@ -100,6 +100,7 @@ typedef struct
 {
     SBC_StateType state;            /*!< Module state                                          */
     boolean initComplete;           /*!< Startup sequence finished                             */
+    boolean resetCauseRstb;         /*!< The last reset was caused by the FS26 RSTB (SSR-001)  */
     uint32 eventCount;              /*!< Number of events raised since reset                   */
     SBC_EventType lastEvent;        /*!< Last event                                            */
     uint16 lastDetail;              /*!< Detail of the last event (register snapshot)          */
@@ -185,6 +186,25 @@ Std_ReturnType SBC_GetStatus(SBC_StatusType *pStatus);
  * @return      E_OK / E_NOT_OK.
  */
 Std_ReturnType SBC_ReadRegister(boolean isFailSafe, uint8 addr, uint16 *pData);
+
+/*!
+ * @brief       Write one SBC register through the FS26 driver (debug / learning only).
+ * @details     This bypasses every safety check of the module. Writing a safety register can
+ *              assert FS0B/RSTB or invalidate the watchdog, use it only from a debug console.
+ *
+ * @param[in]   isFailSafe : TRUE for the fail-safe register map.
+ * @param[in]   addr       : Register address.
+ * @param[in]   data       : Register value.
+ * @return      E_OK / E_NOT_OK.
+ */
+Std_ReturnType SBC_WriteRegister(boolean isFailSafe, uint8 addr, uint16 data);
+
+/*!
+ * @brief       Get a printable name of an SBC event.
+ * @param[in]   event : Event type.
+ * @return      Constant string, never NULL_PTR.
+ */
+const char * SBC_GetEventName(SBC_EventType event);
 
 #ifdef __cplusplus
 }

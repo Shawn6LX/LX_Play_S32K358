@@ -207,6 +207,18 @@ Std_ReturnType SbcFs26_CheckFs0bPath(boolean *pPassed);
 uint32 SbcFs26_GetLastResponse(void);
 
 /*!
+ * @brief       Get the cached challenger watchdog token.
+ * @return      Token read after the last refresh.
+ */
+uint16 SbcFs26_GetWatchdogToken(void);
+
+/*!
+ * @brief       Preview the answer of the current token (no SPI access).
+ * @return      Answer that the next refresh would write into FS_WD_ANSWER.
+ */
+uint16 SbcFs26_GetWatchdogAnswer(void);
+
+/*!
  * @brief       Get the number of SPI frames rejected since reset (CRC or timeout).
  * @return      Error counter.
  */

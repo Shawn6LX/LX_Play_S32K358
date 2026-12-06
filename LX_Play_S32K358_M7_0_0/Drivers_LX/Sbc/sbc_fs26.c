@@ -717,6 +717,16 @@ uint32 SbcFs26_GetLastResponse(void)
     return SbcFs26_LastResponse;
 }
 
+uint16 SbcFs26_GetWatchdogToken(void)
+{
+    return SbcFs26_WatchdogToken;
+}
+
+uint16 SbcFs26_GetWatchdogAnswer(void)
+{
+    return SbcFs26_WdComputeAnswer(SbcFs26_WatchdogToken);
+}
+
 uint32 SbcFs26_GetSpiErrorCount(void)
 {
     return SbcFs26_SpiErrorCount;

@@ -219,6 +219,7 @@ extern "C" {
 #define SBC_FS26_FS_BAD_WD_TIMING_MASK          ((uint16)0x0200U)
 #define SBC_FS26_FS_BAD_WD_DATA_MASK            ((uint16)0x0400U)
 #define SBC_FS26_FS_LBIST_STATUS_RESERVED       ((uint16)0x0000U)
+#define SBC_FS26_FS_LBIST_STATUS_BYPASSED       ((uint16)0x0001U)
 #define SBC_FS26_FS_LBIST_STATUS_FAIL           ((uint16)0x0002U)
 #define SBC_FS26_FS_LBIST_STATUS_OK             ((uint16)0x0003U)
 #define SBC_FS26_FS_ABIST1_PASS_PASS            ((uint16)0x0100U)

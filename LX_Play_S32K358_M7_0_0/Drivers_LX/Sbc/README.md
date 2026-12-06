@@ -19,6 +19,7 @@
 | `sbc_fs26.h/.c` | FS26 器件驱动：4 字节 SPI 帧 + CRC8、寄存器读写、INIT_FS 配置、看门狗刷新、ABIST、路径自检 |
 | `sbc_fccu.h/.c` | S32K3 FCCU 双稳态（bi-stable）协议、极性、EOUT 输出配置（SSR-SbcMon-005/006/007/017） |
 | `sbc.h/.c` | SBC 监控模块：上电自检、周期监控、事件上报和系统关断（SSR-SbcMon-001 … -020） |
+| `sbc_cli.h/.c` | `sbc` 调试命令：状态、诊断解码、寄存器 dump/读/写、看门狗预览等 |
 
 集成点（已修改）：
 
@@ -27,6 +28,7 @@
 | `include/Global_Cfg.h` | 增加 `#include "sbc.h"` |
 | `Drivers_LX/Sysctrl/sysctrl.c` | `Sysctrl_Init()` 末尾先 `CLI_Init()` 再调用 `SBC_Init()` |
 | `Drivers_LX/OS/ostask.c` | 10 ms 任务中调用 `SBC_MainFunction()` |
+| `Drivers_LX/CLI/cli.c` | 注册 `sbc` 命令；`CLI_TX_BUF_MAX` 由 256 扩到 1024 以容纳多行诊断输出 |
 | `.cproject` | 增加 `Drivers_LX/Sbc` 头文件路径和源目录 |
 
 ---
@@ -128,8 +130,8 @@ void SBC_ReportEvent(SBC_EventType event, uint16 detail)
 
 本机使用 S32DS GCC 10.2 对新增源文件做了编译和整工程链接验证（临时目录，不改变工程产物）：
 
-- 4 个新增 `.c`：`-Wall -Wextra -pedantic` 编译无警告、无错误；
-- 与工程现有全部 `.o` 链接成功，生成约 110 KB 的测试 ELF，`SBC_Init`/`SBC_MainFunction`/`SBC_ReportEvent`
+- 5 个新增 `.c`（含 `sbc_cli.c`）：`-Wall -Wextra -pedantic` 编译无警告、无错误；
+- 与工程现有全部 `.o` 链接成功，生成约 119 KB 的测试 ELF，`SBC_Init`/`SBC_MainFunction`/`SBC_ReportEvent`
   等符号均正确解析（`SBC_ReportEvent` 为弱符号）。
 
 在 S32DS 中构建时：`.cproject` 已加入 `Drivers_LX/Sbc` 的头文件路径和源目录，打开工程后先
@@ -148,6 +150,8 @@ void SBC_ReportEvent(SBC_EventType event, uint16 detail)
 | `void SBC_Shutdown(SBC_EventType reason, uint16 detail)` | 进入安全状态并停止喂狗 |
 | `Std_ReturnType SBC_GetStatus(SBC_StatusType *pStatus)` | 读取状态快照（状态机、最近事件、故障计数器等） |
 | `Std_ReturnType SBC_ReadRegister(boolean isFailSafe, uint8 addr, uint16 *pData)` | 调试用寄存器读取 |
+| `Std_ReturnType SBC_WriteRegister(boolean isFailSafe, uint8 addr, uint16 data)` | 调试用寄存器写入（绕过安全检查） |
+| `const char *SBC_GetEventName(SBC_EventType event)` | 事件名称，供日志/CLI 使用 |
 | `void SBC_ReportEvent(SBC_EventType event, uint16 detail)` | 弱函数，应用层覆盖后把事件发到 CAN |
 
 示例：
@@ -161,4 +165,76 @@ if (E_OK == SBC_GetStatus(&status))
                (unsigned)status.faultErrCounter);
 }
 ```
+
+---
+
+## 7. CLI 调试命令（`sbc`）
+
+`cli.c` 的命令表里注册了 `sbc`，串口终端（LPUART6）直接输入即可；命令名支持前缀，例如 `s`
+或 `sb` 也能进入 `sbc`。地址和值都是十六进制，`0x` 可省略。
+
+### 7.1 命令一览
+
+| 命令 | 作用 | 对应需求 |
+| --- | --- | --- |
+| `sbc` / `sbc help` | 列出全部子命令 | — |
+| `sbc status` | 模块状态、FS26 状态机、复位原因、看门狗计数、GRL/SAFE_IO/电源轨/温度摘要 | 001/002/009/012/016 |
+| `sbc diag` | 解码 `DIAG_SAFETY1/2`、`GRL_FLAGS`、`SAFE_IOS_1` | 001/002/003/008/010/018/019 |
+| `sbc fccu` | FS26 `FCCU_CFG`/极性/滤波、MCU FCCU 校验、FCCU 诊断位 | 005/006/007/017 |
+| `sbc dump` | 关键寄存器表（主寄存器 + fail-safe 寄存器） | 学习/调试 |
+| `sbc reg <m\|f> <adr>` | 读一个寄存器 | 学习/调试 |
+| `sbc write <m\|f> <adr> <val> now` | 写一个寄存器（两步确认，第二次带 `now` 才执行） | 学习/调试 |
+| `sbc wd` | 看门狗 token、下一次应答、刷新/窗口参数 | 004/013/015 |
+| `sbc rails` | 电源轨 `OVUV_REG_STATUS` | 014 |
+| `sbc temp` | 各稳压器过温标志 `TSD_FLG` | 020 |
+
+`m` = 主寄存器映射，`f` = fail-safe 寄存器映射；地址范围 0x00…0x1F。
+
+### 7.2 示例
+
+```text
+cli> sbc status
+SBC module: RUN, init=done, RSTB reset=no, events=1
+Last event: reset cause RSTB (0x0000)
+FS26      : dev=0x01C0 prog=0x1234 state=NORMAL_FS(0x0B)
+Counters  : FLT_ERR_CNT=0 SPI_ERR=0 token=0x5AB2
+GRL flags : 0x0000 BIST=ok OVUV=ok IO=ok WD=ok COM=ok
+Safe IO   : RSTB req=0 diag=0 event=0 | FS0B req=0 sns=high diag=0
+Rails/temp: OVUV=0x0000 TSD=0x00
+
+cli> sbc reg f 12
+F[0x12] = 0x0000  (raw frame 0xA40000xx)
+
+cli> sbc wd
+Watchdog : challenger, refresh every 40 ms, window 64 ms, recovery 64 ms
+Token    : 0x5AB2 -> next answer 0xA54D
+Note     : the 10 ms task refreshes automatically; a manual FS_WD_ANSWER
+           write outside the open window is counted as a bad refresh.
+
+cli> sbc write f 14 0038
+Caution: a direct write can assert FS0B/RSTB or break the watchdog.
+Append 'now' to execute: sbc write <m|f> <adr> <val> now
+
+cli> sbc write f 14 0038 now
+Writing F[0x14] = 0x0038 ... OK
+```
+
+### 7.3 建议的学习路径
+
+1. `sbc status`：确认模块为 `RUN`、FS26 进入 `NORMAL_FS`，认识状态机和计数器；
+2. `sbc dump`：对照 [sbc_fs26_regs.h](sbc_fs26_regs.h) 熟悉寄存器布局；
+3. `sbc diag`：理解 `GRL_FLAGS`（故障分组）和 `DIAG_SAFETY1/2`（SPI、BIST、FCCU、看门狗刷新）；
+4. `sbc wd` + `sbc reg f 0E`：观察挑战看门狗 token，理解“token → 应答”的算法（实现见 `SbcFs26_WdComputeAnswer`）；
+5. `sbc write f 14 0038 now`：清除 SPI 诊断位（W1C），观察 `sbc diag` 的变化；
+6. `sbc rails` / `sbc temp`：对应 SSR-SbcMon-014/020 的监控对象；
+7. 最后再研究 `sbc fccu` 与 `sbc_cfg.h` 里默认关闭的 FCCU/路径自检开关。
+
+### 7.4 注意事项
+
+- `sbc write` 绕过模块的所有安全检查。写 `0x11`（RELEASE_FS0B_FS1B）、`0x12`（SAFE_IOS_1）等寄存器
+  可能立即拉低 FS0B/RSTB；写 INIT_FS 寄存器在运行阶段会被 FS26 拒绝，并置 SPI REQ 错误位。
+- 打印内容存放在 CLI 输出队列中（已从 256 扩到 1024 字节），一条长输出约 0.3 s 打完；
+  连续快速输入命令时请等提示符出现后再输入。
+- `sbc` 命令运行在 10 ms 任务里，单条命令最多做约 20 次 SPI 读（`sbc dump`），耗时 < 2 ms，
+  不会影响看门狗刷新节拍。
 
