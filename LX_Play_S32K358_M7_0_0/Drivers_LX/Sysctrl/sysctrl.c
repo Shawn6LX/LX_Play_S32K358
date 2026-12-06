@@ -160,6 +160,12 @@ void Sysctrl_Init(void)
     Rm_Init(NULL_PTR);
 
     UART_Init();
+
+    /* Start the console before the SBC startup sequence so its events are queued and shown. */
+    CLI_Init();
+
+    /* SBC (FS26) monitor: runs the safety startup sequence before the scheduler starts. */
+    SBC_Init();
 }
 
 /*==================================================================================================

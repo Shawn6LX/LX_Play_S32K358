@@ -50,6 +50,7 @@
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/OS&quot;"/>
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/CLI&quot;"/>
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/Uart&quot;"/>
+									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/Sbc&quot;"/>
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/generate\include&quot;"/>
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/generate\src&quot;"/>
 								</option>
@@ -285,6 +286,7 @@
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers_LX/OS"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers_LX/Sysctrl"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers_LX/Uart"/>
+						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers_LX/Sbc"/>
 						<entry flags="LOCAL|VALUE_WORKSPACE_PATH" kind="sourcePath" name="FreeRTOS"/>
 						<entry flags="LOCAL|VALUE_WORKSPACE_PATH" kind="sourcePath" name="IPCF"/>
 						<entry excluding="Debugger|Linker_Files" flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Project_Settings"/>
@@ -348,6 +350,7 @@
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/Sysctrl&quot;"/>
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/OS&quot;"/>
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/Uart&quot;"/>
+									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/Sbc&quot;"/>
 									<listOptionValue builtIn="false" value="&quot;${ProjDirPath}/Drivers_LX/CLI&quot;"/>
 									<listOptionValue builtIn="false" value="../IPCF/src/common"/>
 									<listOptionValue builtIn="false" value="../IPCF/src/hw"/>
