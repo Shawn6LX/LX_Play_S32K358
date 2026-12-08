@@ -370,7 +370,11 @@ void LPUART_Event_Callback(uint8 HwInstance, Uart_EventType Event)
 void UART_Init(void)
 {
     /* Init Uart in Mcal. */
+#if (STD_ON == UART_PRECOMPILE_SUPPORT)
     Uart_Init(NULL_PTR);
+#else
+    Uart_Init(Uart_pxPBcfgVariantPredefined[0]);
+#endif
     /* Init for UART1 */
     memset(lpuart6_Rx_Dma, 0, UART_RX_DMA_MAX);
     /* Start receive data in specific Channel. */

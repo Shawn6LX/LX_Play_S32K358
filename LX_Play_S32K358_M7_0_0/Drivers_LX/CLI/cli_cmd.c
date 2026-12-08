@@ -53,6 +53,7 @@ static void Cli_Cmd_Reboot(const char *argStr);
 /* Command table, terminated by a NULL row. */
 const Cli_CmdType Cli_CmdTable[] =
 {
+    { "?",   "list all commands",                           Cli_Cmd_Help   },
     { "help",   "list all commands",                        Cli_Cmd_Help   },
     { "ver",    "show firmware and core clock",             Cli_Cmd_Ver    },
     { "led",    "led <red|green|blue> <on|off|toggle>",     Cli_Cmd_Led    },

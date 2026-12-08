@@ -29,6 +29,7 @@ extern "C" {
 #include "Dio.h"
 #include "Mcl.h"
 #include "Icu.h"
+#include "Spi.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "CDD_Rm.h"

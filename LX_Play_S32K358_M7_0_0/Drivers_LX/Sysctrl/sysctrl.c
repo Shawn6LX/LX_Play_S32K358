@@ -112,6 +112,29 @@ static void Sysctrl_Icu_Init(void)
 #endif
 }
 
+/*!
+ * @brief       Initialize Com Drivers.
+ * @details     Uart, Spi, I2C.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ * 
+ * @return      void
+ */
+static void Sysctrl_Com_Init(void)
+{
+	/* Init UART */
+    UART_Init();
+
+	/* Init SPI */
+#if (STD_ON == SPI_PRECOMPILE_SUPPORT)
+    Spi_Init(NULL_PTR);
+#else
+    Spi_Init(Spi_PBCfgVariantPredefined[0]);
+#endif
+
+}
+
 /*==================================================================================================
 *                                        GLOBAL FUNCTIONS
 ==================================================================================================*/
@@ -159,7 +182,7 @@ void Sysctrl_Init(void)
 
     Rm_Init(NULL_PTR);
 
-    UART_Init();
+    Sysctrl_Com_Init();
 }
 
 /*==================================================================================================
