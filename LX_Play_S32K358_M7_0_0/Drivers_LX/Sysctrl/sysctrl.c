@@ -132,6 +132,7 @@ static void Sysctrl_Com_Init(void)
 #else
     Spi_Init(Spi_PBCfgVariantPredefined[0]);
 #endif
+    (void)Spi_SetAsyncMode(SPI_INTERRUPT_MODE);
 
 }
 

@@ -186,9 +186,9 @@ const Lpspi_Ip_ConfigType Lpspi_Ip_PhyUnitConfig_SpiPhyUnit_0_Instance_0 =
     (boolean)FALSE,
     #endif
     #if (LPSPI_IP_DMA_USED == STD_ON)
-    (boolean)FALSE,
-    (uint8)0U, /* txDmaChannel */
-    (uint8)0U, /* rxDmaChannel */
+    (boolean)TRUE,
+    (uint8)3U, /* txDmaChannel */
+    (uint8)2U, /* rxDmaChannel */
     #if (LPSPI_IP_ENABLE_DMAFASTTRANSFER_SUPPORT == STD_ON)
     (uint8)0U, /* u8NumOfDmaFastTransfer */
     NULL_PTR, /* pCmdDmaFast */

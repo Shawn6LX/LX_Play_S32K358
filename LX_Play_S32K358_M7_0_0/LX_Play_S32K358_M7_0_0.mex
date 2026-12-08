@@ -1369,13 +1369,13 @@
                                           <setting name="Name" value="McuPeripheral_16"/>
                                           <setting name="McuPeripheralName" value="EDMA_TCD_0"/>
                                           <setting name="McuModeEntrySlot" value="PRTN1_COFB0_REQ4"/>
-                                          <setting name="McuPeripheralClockEnable" value="false"/>
+                                          <setting name="McuPeripheralClockEnable" value="true"/>
                                        </struct>
                                        <struct name="17">
                                           <setting name="Name" value="McuPeripheral_17"/>
                                           <setting name="McuPeripheralName" value="EDMA_TCD_1"/>
                                           <setting name="McuModeEntrySlot" value="PRTN1_COFB0_REQ5"/>
-                                          <setting name="McuPeripheralClockEnable" value="false"/>
+                                          <setting name="McuPeripheralClockEnable" value="true"/>
                                        </struct>
                                        <struct name="18">
                                           <setting name="Name" value="McuPeripheral_18"/>
@@ -1477,7 +1477,7 @@
                                           <setting name="Name" value="McuPeripheral_34"/>
                                           <setting name="McuPeripheralName" value="DMAMUX_0"/>
                                           <setting name="McuModeEntrySlot" value="PRTN1_COFB1_REQ32"/>
-                                          <setting name="McuPeripheralClockEnable" value="false"/>
+                                          <setting name="McuPeripheralClockEnable" value="true"/>
                                        </struct>
                                        <struct name="35">
                                           <setting name="Name" value="McuPeripheral_35"/>
@@ -1663,7 +1663,7 @@
                                           <setting name="Name" value="McuPeripheral_65"/>
                                           <setting name="McuPeripheralName" value="LPSPI_0"/>
                                           <setting name="McuModeEntrySlot" value="PRTN1_COFB2_REQ86"/>
-                                          <setting name="McuPeripheralClockEnable" value="false"/>
+                                          <setting name="McuPeripheralClockEnable" value="true"/>
                                        </struct>
                                        <struct name="66">
                                           <setting name="Name" value="McuPeripheral_66"/>
@@ -2116,16 +2116,16 @@
                                  <struct name="4">
                                     <setting name="Name" value="PlatformIsrConfig_4"/>
                                     <setting name="IsrName" value="DMATCD0_IRQn"/>
-                                    <setting name="IsrEnabled" value="false"/>
+                                    <setting name="IsrEnabled" value="true"/>
                                     <setting name="IsrPriority" value="0"/>
-                                    <setting name="IsrHandler" value="undefined_handler"/>
+                                    <setting name="IsrHandler" value="Dma0_Ch0_IRQHandler"/>
                                  </struct>
                                  <struct name="5">
                                     <setting name="Name" value="PlatformIsrConfig_5"/>
                                     <setting name="IsrName" value="DMATCD1_IRQn"/>
-                                    <setting name="IsrEnabled" value="false"/>
+                                    <setting name="IsrEnabled" value="true"/>
                                     <setting name="IsrPriority" value="0"/>
-                                    <setting name="IsrHandler" value="undefined_handler"/>
+                                    <setting name="IsrHandler" value="Dma0_Ch1_IRQHandler"/>
                                  </struct>
                                  <struct name="6">
                                     <setting name="Name" value="PlatformIsrConfig_6"/>
@@ -3005,9 +3005,9 @@
                                  <struct name="131">
                                     <setting name="Name" value="PlatformIsrConfig_131"/>
                                     <setting name="IsrName" value="LPSPI0_IRQn"/>
-                                    <setting name="IsrEnabled" value="false"/>
-                                    <setting name="IsrPriority" value="0"/>
-                                    <setting name="IsrHandler" value="undefined_handler"/>
+                                    <setting name="IsrEnabled" value="true"/>
+                                    <setting name="IsrPriority" value="5"/>
+                                    <setting name="IsrHandler" value="Lpspi_Ip_LPSPI_0_IRQHandler"/>
                                  </struct>
                                  <struct name="132">
                                     <setting name="Name" value="PlatformIsrConfig_132"/>
@@ -4201,6 +4201,172 @@
                                           <setting name="Name" value="dmaLogicChannelConfig_TransferMajorLoopType"/>
                                           <setting name="dmaLogicChannelConfig_enMajorLoopLinkCh" value="false"/>
                                           <setting name="dynamic_dmaLogicChannelConfig_MajorLoopLinkChValueType" value="/Mcl/Mcl/MclConfig/dmaLogicChannel_Type_0"/>
+                                          <setting name="dmaLogicChannelConfig_MajorLoopCountType" value="0"/>
+                                       </struct>
+                                    </struct>
+                                    <struct name="dmaLogicChannel_ScatterGatherConfigType">
+                                       <setting name="Name" value="dmaLogicChannel_ScatterGatherConfigType"/>
+                                       <array name="dmaLogicChannelConfig_ScatterGatherArrayType"/>
+                                    </struct>
+                                 </struct>
+                              </struct>
+                              <struct name="2">
+                                 <setting name="Name" value="dmaLogicChannel_Lpspi0_Rx"/>
+                                 <setting name="dmaLogicChannel_LogicName" value="DMA_LOGIC_CH_2"/>
+                                 <setting name="dmaLogicChannel_HwInstId" value="DMA_IP_HW_INST_0"/>
+                                 <setting name="dmaLogicChannel_HwChId" value="DMA_IP_HW_CH_0"/>
+                                 <setting name="dmaLogicChannel_InterruptCallback" value="Lpspi_Ip_LPSPI_0_IrqRxDmaHandler"/>
+                                 <setting name="dmaLogicChannel_ErrorInterruptCallback" value="NULL_PTR"/>
+                                 <setting name="dmaLogicChannel_EcucPartitionRef" value=""/>
+                                 <setting name="dmaLogicChannel_EnableGlobalConfig" value="true"/>
+                                 <setting name="dmaLogicChannel_EnableTransferConfig" value="false"/>
+                                 <setting name="dmaLogicChannel_EnableScatterGather" value="false"/>
+                                 <struct name="dmaLogicChannel_ConfigType">
+                                    <setting name="Name" value="dmaLogicChannel_ConfigType"/>
+                                    <struct name="dmaLogicChannel_GlobalConfigType">
+                                       <setting name="Name" value="dmaLogicChannel_GlobalConfigType"/>
+                                       <struct name="dmaLogicChannelConfig_GlobalControlType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_GlobalControlType"/>
+                                          <setting name="dmaGlobalControl_enMasterIdReplication" value="false"/>
+                                          <setting name="dmaGlobalControl_enBufferedWrites" value="false"/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_GlobalRequestType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_GlobalRequestType"/>
+                                          <setting name="dmaGlobalRequest_enDmaRequest" value="true"/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_GlobalInterruptType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_GlobalInterruptType"/>
+                                          <setting name="dmaGlobalInterrupt_enDmaErrorInterrupt" value="true"/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_GlobalPriorityType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_GlobalPriorityType"/>
+                                          <setting name="dmaGlobalPriority_GroupPriority" value="DMA_IP_GROUP_PRIO0"/>
+                                          <setting name="dmaGlobalPriority_LevelPriority" value="DMA_IP_LEVEL_PRIO1"/>
+                                          <setting name="dmaGlobalPriority_enPreemption" value="false"/>
+                                          <setting name="dmaGlobalPriority_disPreempt" value="false"/>
+                                       </struct>
+                                    </struct>
+                                    <struct name="dmaLogicChannel_TransferConfigType">
+                                       <setting name="Name" value="dmaLogicChannel_TransferConfigType"/>
+                                       <struct name="dmaLogicChannelConfig_TransferControlType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_TransferControlType"/>
+                                          <setting name="dmaLogicChannelConfig_enDmaMajorInterrupt" value="false"/>
+                                          <setting name="dmaLogicChannelConfig_enDmaHalfMajorInterrupt" value="false"/>
+                                          <setting name="dmaLogicChannelConfig_disDmaAutoHwReq" value="false"/>
+                                          <setting name="dmaLogicChannelConfig_enEndOfPacketSignal" value="false"/>
+                                          <setting name="dmaLogicChannelConfig_bandwidthControl" value="DMA_IP_BWC_ENGINE_NO_STALL"/>
+                                          <setting name="dmaLogicChannelConfig_DestinationStoreAddressType" value=""/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_TransferSourceType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_TransferSourceType"/>
+                                          <setting name="dmaLogicChannelConfig_SourceSignedOffsetType" value="0"/>
+                                          <setting name="dmaLogicChannelConfig_SourceLastAddressAdjustmentType" value="0"/>
+                                          <setting name="dmaTransferConfig_TransferSizeType" value="DMA_IP_TRANSFER_SIZE_1_BYTE"/>
+                                          <setting name="dmaLogicChannelConfig_SourceModuloType" value="0"/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_TransferDestinationType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_TransferDestinationType"/>
+                                          <setting name="dmaLogicChannelConfig_DestinationSignedOffsetType" value="0"/>
+                                          <setting name="dmaLogicChannelConfig_DestinationLastAddressAdjustmentType" value="0"/>
+                                          <setting name="dmaTransferConfig_TransferSizeType" value="DMA_IP_TRANSFER_SIZE_1_BYTE"/>
+                                          <setting name="dmaLogicChannelConfig_DestinationModuloType" value="0"/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_TransferMinorLoopType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_TransferMinorLoopType"/>
+                                          <setting name="dmaLogicChannelConfig_enSourceOffset" value="false"/>
+                                          <setting name="dmaLogicChannelConfig_enDestinationOffset" value="false"/>
+                                          <setting name="dmaLogicChannelConfig_OffsetValueType" value="0"/>
+                                          <setting name="dmaLogicChannelConfig_enMinorLoopLinkCh" value="false"/>
+                                          <setting name="dynamic_dmaLogicChannelConfig_MinorLoopLinkChValueType" value="/Mcl/Mcl/MclConfig/DmaLogicChannel_Lpuart6_Rx"/>
+                                          <setting name="dmaLogicChannelConfig_MinorLoopSizeType" value="0"/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_TransferMajorLoopType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_TransferMajorLoopType"/>
+                                          <setting name="dmaLogicChannelConfig_enMajorLoopLinkCh" value="false"/>
+                                          <setting name="dynamic_dmaLogicChannelConfig_MajorLoopLinkChValueType" value="/Mcl/Mcl/MclConfig/DmaLogicChannel_Lpuart6_Rx"/>
+                                          <setting name="dmaLogicChannelConfig_MajorLoopCountType" value="0"/>
+                                       </struct>
+                                    </struct>
+                                    <struct name="dmaLogicChannel_ScatterGatherConfigType">
+                                       <setting name="Name" value="dmaLogicChannel_ScatterGatherConfigType"/>
+                                       <array name="dmaLogicChannelConfig_ScatterGatherArrayType"/>
+                                    </struct>
+                                 </struct>
+                              </struct>
+                              <struct name="3">
+                                 <setting name="Name" value="DmaLogicChannel_Lpspi0_Tx"/>
+                                 <setting name="dmaLogicChannel_LogicName" value="DMA_LOGIC_CH_3"/>
+                                 <setting name="dmaLogicChannel_HwInstId" value="DMA_IP_HW_INST_0"/>
+                                 <setting name="dmaLogicChannel_HwChId" value="DMA_IP_HW_CH_1"/>
+                                 <setting name="dmaLogicChannel_InterruptCallback" value="Lpspi_Ip_LPSPI_0_IrqTxDmaHandler"/>
+                                 <setting name="dmaLogicChannel_ErrorInterruptCallback" value="NULL_PTR"/>
+                                 <setting name="dmaLogicChannel_EcucPartitionRef" value=""/>
+                                 <setting name="dmaLogicChannel_EnableGlobalConfig" value="true"/>
+                                 <setting name="dmaLogicChannel_EnableTransferConfig" value="false"/>
+                                 <setting name="dmaLogicChannel_EnableScatterGather" value="false"/>
+                                 <struct name="dmaLogicChannel_ConfigType">
+                                    <setting name="Name" value="dmaLogicChannel_ConfigType"/>
+                                    <struct name="dmaLogicChannel_GlobalConfigType">
+                                       <setting name="Name" value="dmaLogicChannel_GlobalConfigType"/>
+                                       <struct name="dmaLogicChannelConfig_GlobalControlType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_GlobalControlType"/>
+                                          <setting name="dmaGlobalControl_enMasterIdReplication" value="false"/>
+                                          <setting name="dmaGlobalControl_enBufferedWrites" value="false"/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_GlobalRequestType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_GlobalRequestType"/>
+                                          <setting name="dmaGlobalRequest_enDmaRequest" value="true"/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_GlobalInterruptType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_GlobalInterruptType"/>
+                                          <setting name="dmaGlobalInterrupt_enDmaErrorInterrupt" value="true"/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_GlobalPriorityType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_GlobalPriorityType"/>
+                                          <setting name="dmaGlobalPriority_GroupPriority" value="DMA_IP_GROUP_PRIO0"/>
+                                          <setting name="dmaGlobalPriority_LevelPriority" value="DMA_IP_LEVEL_PRIO2"/>
+                                          <setting name="dmaGlobalPriority_enPreemption" value="false"/>
+                                          <setting name="dmaGlobalPriority_disPreempt" value="false"/>
+                                       </struct>
+                                    </struct>
+                                    <struct name="dmaLogicChannel_TransferConfigType">
+                                       <setting name="Name" value="dmaLogicChannel_TransferConfigType"/>
+                                       <struct name="dmaLogicChannelConfig_TransferControlType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_TransferControlType"/>
+                                          <setting name="dmaLogicChannelConfig_enDmaMajorInterrupt" value="false"/>
+                                          <setting name="dmaLogicChannelConfig_enDmaHalfMajorInterrupt" value="false"/>
+                                          <setting name="dmaLogicChannelConfig_disDmaAutoHwReq" value="false"/>
+                                          <setting name="dmaLogicChannelConfig_enEndOfPacketSignal" value="false"/>
+                                          <setting name="dmaLogicChannelConfig_bandwidthControl" value="DMA_IP_BWC_ENGINE_NO_STALL"/>
+                                          <setting name="dmaLogicChannelConfig_DestinationStoreAddressType" value=""/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_TransferSourceType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_TransferSourceType"/>
+                                          <setting name="dmaLogicChannelConfig_SourceSignedOffsetType" value="0"/>
+                                          <setting name="dmaLogicChannelConfig_SourceLastAddressAdjustmentType" value="0"/>
+                                          <setting name="dmaTransferConfig_TransferSizeType" value="DMA_IP_TRANSFER_SIZE_1_BYTE"/>
+                                          <setting name="dmaLogicChannelConfig_SourceModuloType" value="0"/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_TransferDestinationType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_TransferDestinationType"/>
+                                          <setting name="dmaLogicChannelConfig_DestinationSignedOffsetType" value="0"/>
+                                          <setting name="dmaLogicChannelConfig_DestinationLastAddressAdjustmentType" value="0"/>
+                                          <setting name="dmaTransferConfig_TransferSizeType" value="DMA_IP_TRANSFER_SIZE_1_BYTE"/>
+                                          <setting name="dmaLogicChannelConfig_DestinationModuloType" value="0"/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_TransferMinorLoopType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_TransferMinorLoopType"/>
+                                          <setting name="dmaLogicChannelConfig_enSourceOffset" value="false"/>
+                                          <setting name="dmaLogicChannelConfig_enDestinationOffset" value="false"/>
+                                          <setting name="dmaLogicChannelConfig_OffsetValueType" value="0"/>
+                                          <setting name="dmaLogicChannelConfig_enMinorLoopLinkCh" value="false"/>
+                                          <setting name="dynamic_dmaLogicChannelConfig_MinorLoopLinkChValueType" value="/Mcl/Mcl/MclConfig/DmaLogicChannel_Lpuart6_Rx"/>
+                                          <setting name="dmaLogicChannelConfig_MinorLoopSizeType" value="0"/>
+                                       </struct>
+                                       <struct name="dmaLogicChannelConfig_TransferMajorLoopType">
+                                          <setting name="Name" value="dmaLogicChannelConfig_TransferMajorLoopType"/>
+                                          <setting name="dmaLogicChannelConfig_enMajorLoopLinkCh" value="false"/>
+                                          <setting name="dynamic_dmaLogicChannelConfig_MajorLoopLinkChValueType" value="/Mcl/Mcl/MclConfig/DmaLogicChannel_Lpuart6_Rx"/>
                                           <setting name="dmaLogicChannelConfig_MajorLoopCountType" value="0"/>
                                        </struct>
                                     </struct>
@@ -9242,6 +9408,26 @@
                                     <setting name="Dma_Mux_Source2" value="NOT_USED"/>
                                     <setting name="Dma_Mux_Source3" value="NOT_USED"/>
                                  </struct>
+                                 <struct name="2">
+                                    <setting name="Name" value="Dma_Mux_LPSPI0_Rx"/>
+                                    <setting name="Dma_Mux_HwInstance" value="DMA_INSTANCE_0"/>
+                                    <setting name="Dma_Mux_HwChannel" value="DMA_CHANNEL_0"/>
+                                    <setting name="Dma_Mux_Enable_Trigger" value="false"/>
+                                    <setting name="Dma_Mux_Source0" value="DMA_MUX_0_LPSPI_0_RX_REQUEST"/>
+                                    <setting name="Dma_Mux_Source1" value="DMA_MUX_1_REQ_DISABLED"/>
+                                    <setting name="Dma_Mux_Source2" value="NOT_USED"/>
+                                    <setting name="Dma_Mux_Source3" value="NOT_USED"/>
+                                 </struct>
+                                 <struct name="3">
+                                    <setting name="Name" value="Dma_Mux_LPSPI0_Tx"/>
+                                    <setting name="Dma_Mux_HwInstance" value="DMA_INSTANCE_0"/>
+                                    <setting name="Dma_Mux_HwChannel" value="DMA_CHANNEL_1"/>
+                                    <setting name="Dma_Mux_Enable_Trigger" value="false"/>
+                                    <setting name="Dma_Mux_Source0" value="DMA_MUX_0_LPSPI_0_TX_REQUEST"/>
+                                    <setting name="Dma_Mux_Source1" value="DMA_MUX_1_REQ_DISABLED"/>
+                                    <setting name="Dma_Mux_Source2" value="NOT_USED"/>
+                                    <setting name="Dma_Mux_Source3" value="NOT_USED"/>
+                                 </struct>
                               </array>
                            </struct>
                            <struct name="Mscm_Configuration">
@@ -9379,7 +9565,7 @@
                            <setting name="SpiMultipartitionSupport" value="false"/>
                            <setting name="SpiCancelApi" value="true"/>
                            <setting name="SpiChannelBuffersAllowed" value="2"/>
-                           <setting name="SpiDevErrorDetect" value="false"/>
+                           <setting name="SpiDevErrorDetect" value="true"/>
                            <setting name="SpiHwStatusApi" value="true"/>
                            <setting name="SpiInterruptibleSeqAllowed" value="false"/>
                            <setting name="SpiLevelDelivered" value="2"/>
@@ -9388,7 +9574,7 @@
                            </array>
                            <setting name="SpiSupportConcurrentSyncTransmit" value="false"/>
                            <setting name="SpiVersionInfoApi" value="true"/>
-                           <setting name="SpiGlobalDmaEnable" value="false"/>
+                           <setting name="SpiGlobalDmaEnable" value="true"/>
                            <setting name="SpiTimeoutMethod" value="OSIF_COUNTER_DUMMY"/>
                            <setting name="SpiTransmitTimeout" value="50000"/>
                            <array name="SpiEcucPartitionRef"/>
@@ -9402,10 +9588,14 @@
                                  <setting name="SpiPhyUnitClockRef" value="/Mcu/Mcu/McuModuleConfiguration/McuClockSettingConfig_0/McuClock_Spi"/>
                                  <array name="SpiPhyUnitAlternateClockRef"/>
                                  <setting name="SpiPhyUnitMode" value="SPI_MASTER"/>
-                                 <setting name="SpiPhyUnitAsyncUseDma" value="false"/>
-                                 <array name="SpiPhyTxDmaChannel"/>
+                                 <setting name="SpiPhyUnitAsyncUseDma" value="true"/>
+                                 <array name="SpiPhyTxDmaChannel">
+                                    <setting name="0" value="/Mcl/Mcl/MclConfig/DmaLogicChannel_Lpspi0_Tx"/>
+                                 </array>
                                  <array name="SpiPhyTxCmdDmaChannel"/>
-                                 <array name="SpiPhyRxDmaChannel"/>
+                                 <array name="SpiPhyRxDmaChannel">
+                                    <setting name="0" value="/Mcl/Mcl/MclConfig/dmaLogicChannel_Lpspi0_Rx"/>
+                                 </array>
                                  <array name="SpiMaxDmaFastTransfer"/>
                                  <array name="SpiFlexioTxAndClkChannelsConfig"/>
                                  <array name="SpiFlexioRxAndCsChannelsConfig"/>
@@ -9416,14 +9606,14 @@
                            <setting name="Name" value="SpiPublishedInformation"/>
                            <setting name="SpiMaxHwUnit" value="0"/>
                         </struct>
-                        <struct name="SpiAutosarExt" quick_selection="Default">
+                        <struct name="SpiAutosarExt">
                            <setting name="Name" value="SpiAutosarExt"/>
                            <setting name="SpiEnableUserModeSupport" value="false"/>
                            <setting name="SpiEnableDmaFastTransferSupport" value="false"/>
                            <setting name="SpiEnableDmaContMemTransferSupport" value="false"/>
                            <setting name="SpiHalfDuplexModeSupport" value="false"/>
                            <setting name="SpiAllowBigSizeCollections" value="false"/>
-                           <setting name="SpiEnableHWUnitAsyncMode" value="false"/>
+                           <setting name="SpiEnableHWUnitAsyncMode" value="true"/>
                            <setting name="SpiJobStartNotificationEnable" value="false"/>
                            <setting name="SpiDisableDemReportErrorStatus" value="false"/>
                            <setting name="SpiUseLegacyEBLength" value="false"/>

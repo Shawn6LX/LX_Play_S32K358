@@ -120,7 +120,7 @@ extern "C"{
 * @details Switches the Development Error Detection and Notification ON or OFF.
 * @implements SPI_DEV_ERROR_DETECT_define
 */
-#define SPI_DEV_ERROR_DETECT           (STD_OFF)
+#define SPI_DEV_ERROR_DETECT           (STD_ON)
 /**
 * @brief Switches the Version Information API functionality ON or OFF.
 * @details Switches the Spi_GetVersionInfo function ON or OFF.
@@ -267,7 +267,7 @@ extern "C"{
 *       be defined independently for each HWUnit using Spi_SetHWUnitAsyncMode().
 * @implements SPI_HWUNIT_ASYNC_MODE_define
 */
-#define SPI_HWUNIT_ASYNC_MODE           (STD_OFF)
+#define SPI_HWUNIT_ASYNC_MODE           (STD_ON)
 
 /**
 * @brief If enabled, allows to configure more than 256 sequences, jobs and channels.

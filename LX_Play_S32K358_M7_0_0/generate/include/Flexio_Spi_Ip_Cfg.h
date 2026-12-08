@@ -127,7 +127,7 @@ extern "C"
 * @brief Defines if transfers are made using DMA or FIFO.
 * @details Defines if transfers are made using DMA or FIFO.
 */
-#define FLEXIO_SPI_IP_DMA_USED    (STD_OFF)
+#define FLEXIO_SPI_IP_DMA_USED    (STD_ON)
 
 /**
 * @brief If enabled, allows dual MCU clock configuration settings.

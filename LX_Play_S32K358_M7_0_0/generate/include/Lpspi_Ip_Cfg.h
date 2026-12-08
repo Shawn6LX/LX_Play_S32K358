@@ -118,7 +118,7 @@ extern "C"
 * @brief Defines if transfers are made using DMA or FIFO.
 * @details Defines if transfers are made using DMA or FIFO.
 */
-#define LPSPI_IP_DMA_USED    (STD_OFF)
+#define LPSPI_IP_DMA_USED    (STD_ON)
 
 /**
 * @brief If enabled, allows dual MCU clock configuration settings.

@@ -112,7 +112,7 @@ extern "C"{
 #define RM_START_SEC_CONFIG_DATA_UNSPECIFIED
 #include "Rm_MemMap.h"
 
-static const Dma_Mux_Ip_ChannelConfigType Dma_Mux_Channel_Config[2] =
+static const Dma_Mux_Ip_ChannelConfigType Dma_Mux_Channel_Config[4] =
 {
     {
         DMA_MUX_INSTANCE_1,
@@ -123,11 +123,21 @@ static const Dma_Mux_Ip_ChannelConfigType Dma_Mux_Channel_Config[2] =
         DMA_MUX_INSTANCE_1,
         1U,
         (DMA_MUX_1_LPUART_6_TRANSMIT | DMAMUX_CHANNEL_CFG_ENBL_MASK | DMAMUX_CHANNEL_CFG_TRIG(0U))
+    },
+    {
+        DMA_MUX_INSTANCE_0,
+        0U,
+        (DMA_MUX_0_LPSPI_0_RX_REQUEST | DMAMUX_CHANNEL_CFG_ENBL_MASK | DMAMUX_CHANNEL_CFG_TRIG(0U))
+    },
+    {
+        DMA_MUX_INSTANCE_0,
+        1U,
+        (DMA_MUX_0_LPSPI_0_TX_REQUEST | DMAMUX_CHANNEL_CFG_ENBL_MASK | DMAMUX_CHANNEL_CFG_TRIG(0U))
     }
 };
 const Dma_Mux_Ip_ConfigType Dma_Mux_Config =
 {
-    2U,
+    4U,
     Dma_Mux_Channel_Config
 };
 
