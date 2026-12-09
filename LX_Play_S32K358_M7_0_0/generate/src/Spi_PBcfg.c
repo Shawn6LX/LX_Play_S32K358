@@ -155,12 +155,7 @@ extern "C"{
 #include "Spi_MemMap.h"
 
 /* Buffers Descriptors for EB Channels and Allocate Buffers for IB Channels */
-#if (CPU_TYPE == CPU_TYPE_64)
-VAR_ALIGN(static Spi_BufferDescriptorType Spi_Buffer_SpiChannel_0, 8)
-#else
-/** Compiler_Warning: It is intended for aligning memory. */
-VAR_ALIGN(static Spi_BufferDescriptorType Spi_Buffer_SpiChannel_0, 4)
-#endif
+static Spi_BufferDescriptorType Spi_Buffer_SpiChannel_0;
 
 #if ((SPI_DMA_USED == STD_ON) && \
     ((SPI_LEVEL_DELIVERED == SPI_LEVEL1) || (SPI_LEVEL_DELIVERED == SPI_LEVEL2)))
@@ -189,7 +184,7 @@ VAR_ALIGN(static Spi_BufferDescriptorType Spi_Buffer_SpiChannel_0, 4)
 static const Spi_ChannelConfigType Spi_ChannelConfig_SpiChannel_0 =
 {
         EB,  /* BufferType IB or EB */
-        32U,   /* Frame size */
+        8U,   /* Frame size */
         (boolean)FALSE, /* Bit order, 1:LSB, 0: MSB */
         (boolean)FALSE, /* Byte Swap */
 #ifdef SPI_HALF_DUPLEX_MODE_SUPPORT

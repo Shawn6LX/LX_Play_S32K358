@@ -202,7 +202,7 @@ const Lpspi_Ip_ConfigType Lpspi_Ip_PhyUnitConfig_SpiPhyUnit_0_Instance_0 =
     (uint8)0U /* State structure element from the array */
     #if (LPSPI_IP_DMA_USED == STD_ON)
     ,(boolean)TRUE  /* If channels in HWunit are the same framesize. */
-    ,(uint8)32U
+    ,(uint8)8U
     #endif
 };
 

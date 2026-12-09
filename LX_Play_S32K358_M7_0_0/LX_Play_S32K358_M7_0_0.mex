@@ -522,6 +522,16 @@
                   <data type="Version">1.0.0</data>
                </feature>
             </dependency>
+            <dependency resourceType="SWComponent" resourceId="platform.driver.cdd_sbc_fs26" description="工具链/IDE工程中未找到CDD_Sbc_fs26。工程不会被编译！" problem_level="2" source="Peripherals">
+               <feature name="enabled" evaluation="equal">
+                  <data type="Boolean">true</data>
+               </feature>
+            </dependency>
+            <dependency resourceType="SWComponent" resourceId="platform.driver.cdd_sbc_fs26" description="工具链/IDE工程不支持CDD_Sbc_fs26版本。所需值: ${required_value}, 实际值: ${actual_value}. 工程可能没有被正确编译。" problem_level="1" source="Peripherals">
+               <feature name="version" evaluation="equivalent">
+                  <data type="Version">1.0.0</data>
+               </feature>
+            </dependency>
          </dependencies>
          <generated_project_files>
             <file path="board/Siul2_Port_Ip_Cfg.c" update_enabled="true"/>
@@ -538,6 +548,8 @@
             <file path="generate/include/CDD_Rm_Ipw_Cfg.h" update_enabled="true"/>
             <file path="generate/include/CDD_Rm_Ipw_PBcfg.h" update_enabled="true"/>
             <file path="generate/include/CDD_Rm_PBcfg.h" update_enabled="true"/>
+            <file path="generate/include/CDD_Sbc_fs26_Cfg.h" update_enabled="true"/>
+            <file path="generate/include/CDD_Sbc_fs26_PBcfg.h" update_enabled="true"/>
             <file path="generate/include/CDD_Uart_Cfg.h" update_enabled="true"/>
             <file path="generate/include/CDD_Uart_Defines.h" update_enabled="true"/>
             <file path="generate/include/CDD_Uart_PBcfg.h" update_enabled="true"/>
@@ -665,6 +677,7 @@
             <file path="generate/src/CDD_Rm_Cfg.c" update_enabled="true"/>
             <file path="generate/src/CDD_Rm_Ipw_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/CDD_Rm_PBcfg.c" update_enabled="true"/>
+            <file path="generate/src/CDD_Sbc_fs26_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/CDD_Uart_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/Clock_Ip_Cfg.c" update_enabled="true"/>
             <file path="generate/src/Clock_Ip_PBcfg.c" update_enabled="true"/>
@@ -9483,7 +9496,7 @@
                                  <setting name="Name" value="SpiChannel_0"/>
                                  <setting name="SpiChannelId" value="0"/>
                                  <setting name="SpiChannelType" value="EB"/>
-                                 <setting name="SpiDataWidth" value="32"/>
+                                 <setting name="SpiDataWidth" value="8"/>
                                  <array name="SpiDefaultData">
                                     <setting name="0" value="1"/>
                                  </array>
@@ -9630,6 +9643,153 @@
                            <setting name="SwMajorVersion" value="7"/>
                            <setting name="SwMinorVersion" value="0"/>
                            <setting name="SwPatchVersion" value="0"/>
+                        </struct>
+                     </config_set>
+                  </instance>
+                  <instance name="Sbc_fs26" uuid="d6db25f0-79a3-40a4-a9b7-1c6c228e7f6f" type="Sbc_fs26" type_id="Sbc_fs26" mode="general" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
+                     <config_set name="Sbc_fs26">
+                        <setting name="Name" value="Sbc_fs26"/>
+                        <struct name="ConfigTimeSupport">
+                           <setting name="POST_BUILD_VARIANT_USED" value="false"/>
+                           <setting name="IMPLEMENTATION_CONFIG_VARIANT" value="VARIANT-POST-BUILD"/>
+                        </struct>
+                        <struct name="GeneralConfig" quick_selection="Default">
+                           <setting name="Name" value="GeneralConfig"/>
+                           <setting name="SbcDevErrorDetect" value="true"/>
+                           <setting name="SbcDisableDemReportError" value="true"/>
+                           <setting name="SbcVersionInfoApi" value="false"/>
+                           <setting name="SbcWakeupApi" value="false"/>
+                           <setting name="SbcLDTApi" value="false"/>
+                           <setting name="SbcAmuxApi" value="false"/>
+                           <setting name="SbcRegulatorApi" value="false"/>
+                           <setting name="SbcAbist2Api" value="false"/>
+                           <setting name="SbcTimeoutMechanism" value="TICKS"/>
+                           <setting name="SbcTimeoutMethod" value="OSIF_COUNTER_SYSTEM"/>
+                           <setting name="SbcTimeout" value="10000"/>
+                           <setting name="SbcAsyncTimeout" value="1"/>
+                           <setting name="SbcEnableUserModeSupport" value="false"/>
+                        </struct>
+                        <struct name="CommonPublishedInformation" quick_selection="Default">
+                           <setting name="Name" value="CommonPublishedInformation"/>
+                           <setting name="ModuleId" value="255"/>
+                           <setting name="VendorId" value="43"/>
+                           <setting name="ArReleaseMajorVersion" value="4"/>
+                           <setting name="ArReleaseMinorVersion" value="9"/>
+                           <setting name="ArReleaseRevisionVersion" value="0"/>
+                           <setting name="SwMajorVersion" value="7"/>
+                           <setting name="SwMinorVersion" value="0"/>
+                           <setting name="SwPatchVersion" value="0"/>
+                        </struct>
+                        <array name="SbcDemEventParameterRefs"/>
+                        <struct name="SpiConfig">
+                           <setting name="Name" value="SpiConfig"/>
+                           <setting name="SpiChannelRef" value="/Spi/Spi/SpiDriver/SpiChannel_0"/>
+                           <setting name="SpiSequenceRef" value="/Spi/Spi/SpiDriver/SpiSequence_0"/>
+                           <setting name="SpiAsync" value="true"/>
+                           <setting name="SbcQueueLength" value="16"/>
+                        </struct>
+                        <struct name="DriverConfig" quick_selection="Default">
+                           <setting name="Name" value="DriverConfig"/>
+                           <setting name="ExternalWatchdog" value="false"/>
+                           <setting name="CloseInitFS" value="true"/>
+                           <setting name="ClearFaultCounter" value="true"/>
+                           <setting name="ExitDebugMode" value="false"/>
+                           <setting name="ReleaseSafetyOutputs" value="SBC_FS26_FS_FS0B"/>
+                           <setting name="WatchdogType" value="SBC_FS26_WD_CHALLENGER"/>
+                           <setting name="u16WatchdogToken" value="5AB2"/>
+                           <setting name="bAsilDLevel" value="true"/>
+                           <array name="SbcRstbCheckNotification"/>
+                           <array name="SbcWatchdogNotification"/>
+                           <array name="SbcCheckWatchdogRefreshNotification"/>
+                           <setting name="SbcDisableWatchdogTimer" value="false"/>
+                        </struct>
+                        <struct name="InitConfig" quick_selection="Default">
+                           <setting name="Name" value="InitConfig"/>
+                           <struct name="ovuvSafe1Reg" quick_selection="Default">
+                              <setting name="Name" value="ovuvSafe1Reg"/>
+                              <setting name="u16VmonPreOvFs" value="SBC_FS26_FS_VMON_PRE_OV_FS_REACTION_RSTB_FS0B"/>
+                              <setting name="u16VmonPreUvFs" value="SBC_FS26_FS_VMON_PRE_UV_FS_REACTION_FS0B"/>
+                              <setting name="u16VmonCoreOvFs" value="SBC_FS26_FS_VMON_CORE_OV_FS_REACTION_RSTB_FS0B"/>
+                              <setting name="u16VmonCoreUvFs" value="SBC_FS26_FS_VMON_CORE_UV_FS_REACTION_FS0B"/>
+                              <setting name="u16VmonLdo1OvFs" value="SBC_FS26_FS_VMON_LDO1_OV_FS_REACTION_RSTB_FS0B"/>
+                              <setting name="u16VmonLdo1UvFs" value="SBC_FS26_FS_VMON_LDO1_UV_FS_REACTION_FS0B"/>
+                              <setting name="u16VmonLdo2OvFs" value="SBC_FS26_FS_VMON_LDO2_OV_FS_REACTION_RSTB_FS0B"/>
+                              <setting name="u16VmonLdo2UvFs" value="SBC_FS26_FS_VMON_LDO2_UV_FS_REACTION_FS0B"/>
+                           </struct>
+                           <struct name="ovuvSafe2Reg" quick_selection="Default">
+                              <setting name="Name" value="ovuvSafe2Reg"/>
+                              <setting name="u16VmonExtOvFs" value="SBC_FS26_FS_VMON_EXT_OV_FS_REACTION_RSTB_FS0B"/>
+                              <setting name="u16VmonExtUvFs" value="SBC_FS26_FS_VMON_EXT_UV_FS_REACTION_FS0B"/>
+                              <setting name="u16VmonRefOvFs" value="SBC_FS26_FS_VMON_REF_OV_FS_REACTION_RSTB_FS0B"/>
+                              <setting name="u16VmonRefUvFs" value="SBC_FS26_FS_VMON_REF_UV_FS_REACTION_FS0B"/>
+                              <setting name="u16VmonTrk2OvFs" value="SBC_FS26_FS_VMON_TRK2_OV_FS_REACTION_RSTB_FS0B"/>
+                              <setting name="u16VmonTrk2UvFs" value="SBC_FS26_FS_VMON_TRK2_UV_FS_REACTION_FS0B"/>
+                              <setting name="u16VmonTrk1OvFs" value="SBC_FS26_FS_VMON_TRK1_OV_FS_REACTION_RSTB_FS0B"/>
+                              <setting name="u16VmonTrk1UvFs" value="SBC_FS26_FS_VMON_TRK1_UV_FS_REACTION_FS0B"/>
+                           </struct>
+                           <struct name="wdCfgReg" quick_selection="Default">
+                              <setting name="Name" value="wdCfgReg"/>
+                              <setting name="u16WdErrLimit" value="SBC_FS26_FS_WD_ERR_LIMIT_6"/>
+                              <setting name="u16WdRfrLimit" value="SBC_FS26_FS_WD_RFR_LIMIT_1"/>
+                              <setting name="u16WdFs" value="SBC_FS26_FS_WD_FS_REACTION_RSTB_FS0B"/>
+                           </struct>
+                           <struct name="safeInputsReg" quick_selection="Default">
+                              <setting name="Name" value="safeInputsReg"/>
+                              <setting name="u16FccuCfg" value="SBC_FS26_FS_FCCU_CFG_NO"/>
+                              <setting name="u16Fccu12FltPol" value="SBC_FS26_FS_FCCU12_FLT_POL_0_1"/>
+                              <setting name="u16Fccu1FltPol" value="SBC_FS26_FS_FCCU1_FLT_POL_LOW"/>
+                              <setting name="u16Fccu2FltPol" value="SBC_FS26_FS_FCCU2_FLT_POL_LOW"/>
+                              <setting name="u16Fccu12Fs" value="SBC_FS26_FS_FCCU12_FS_REACTION_FS0B"/>
+                              <setting name="u16Fccu1Fs" value="SBC_FS26_FS_FCCU1_FS_REACTION_FS0B"/>
+                              <setting name="u16Fccu2Fs" value="SBC_FS26_FS_FCCU2_FS_REACTION_FS0B"/>
+                              <setting name="u16Wake2LpPol" value="SBC_FS26_FS_WAKE2_LP_POLARITY_LOW"/>
+                              <setting name="u16ErrmonFaultPol" value="SBC_FS26_FS_ERRMON_FLT_POLARITY_LOW"/>
+                              <setting name="u16ErrmonAckTime" value="SBC_FS26_FS_ERRMON_ACK_TIME_8MS"/>
+                              <setting name="u16ErrmonFs" value="SBC_FS26_FS_ERRMON_FS_REACTION_RSTB_FS0B"/>
+                              <setting name="u16Fccu12Filt" value="SBC_FS26_FS_FCCU12_FILT_6US"/>
+                           </struct>
+                           <struct name="fssmReg" quick_selection="Default">
+                              <setting name="Name" value="fssmReg"/>
+                              <setting name="u16FltErrCntLimit" value="SBC_FS26_FS_FLT_ERR_CNT_LIMIT_6"/>
+                              <setting name="u16FltErrFs" value="SBC_FS26_FS_FLT_ERR_REACTION_RSTB_FS0B"/>
+                              <setting name="u16RstbDur" value="SBC_FS26_FS_RSTB_DUR_10MS"/>
+                              <setting name="u16BackupFs0b" value="SBC_FS26_FS_BACKUP_SAFETY_PATH_FS0B_RSTB"/>
+                              <setting name="u16BackupFs1b" value="SBC_FS26_FS_BACKUP_SAFETY_PATH_FS1B_RSTB"/>
+                              <setting name="u16ClkMonDis" value="SBC_FS26_FS_CLK_MON_DIS_ACTIVE"/>
+                              <setting name="u16Dis8s" value="SBC_FS26_FS_DIS8S_ENABLED"/>
+                           </struct>
+                           <struct name="wdwDurationReg" quick_selection="Default">
+                              <setting name="Name" value="wdwDurationReg"/>
+                              <setting name="u16WdwPeriod" value="SBC_FS26_FS_WDW_PERIOD_3MS"/>
+                              <setting name="u16WdwDc" value="SBC_FS26_FS_WDW_DC_62C_37O"/>
+                              <setting name="u16WdwRecovery" value="SBC_FS26_FS_WDW_RECOVERY_64MS"/>
+                           </struct>
+                           <struct name="abistOnDemand" quick_selection="Default">
+                              <setting name="Name" value="abistOnDemand"/>
+                              <setting name="Abist2Ext" value="NO_ABIST"/>
+                              <setting name="Abist2Ref" value="NO_ABIST"/>
+                              <setting name="Abist2Trk2" value="NO_ABIST"/>
+                              <setting name="Abist2Trk1" value="NO_ABIST"/>
+                              <setting name="Abist2Ldo2" value="NO_ABIST"/>
+                              <setting name="Abist2Ldo1" value="NO_ABIST"/>
+                              <setting name="Abist2Core" value="NO_ABIST"/>
+                              <setting name="Abist2Vpre" value="NO_ABIST"/>
+                           </struct>
+                           <struct name="intbMaskReg" quick_selection="Default">
+                              <setting name="Name" value="intbMaskReg"/>
+                              <setting name="u16VpreM" value="SBC_FS26_FS_VPRE_M_NOT_MASKED"/>
+                              <setting name="u16CoreM" value="SBC_FS26_FS_CORE_M_NOT_MASKED"/>
+                              <setting name="u16Ldo1M" value="SBC_FS26_FS_LDO1_M_NOT_MASKED"/>
+                              <setting name="u16Ldo2M" value="SBC_FS26_FS_LDO2_M_NOT_MASKED"/>
+                              <setting name="u16Trk1M" value="SBC_FS26_FS_TRK1_M_NOT_MASKED"/>
+                              <setting name="u16Trk2M" value="SBC_FS26_FS_TRK2_M_NOT_MASKED"/>
+                              <setting name="u16RefM" value="SBC_FS26_FS_REF_M_NOT_MASKED"/>
+                              <setting name="u16ExtM" value="SBC_FS26_FS_EXT_M_NOT_MASKED"/>
+                              <setting name="u16Fccu1M" value="SBC_FS26_FS_FCCU1_M_NOT_MASKED"/>
+                              <setting name="u16Fccu2M" value="SBC_FS26_FS_FCCU2_M_NOT_MASKED"/>
+                              <setting name="u16BadWdM" value="SBC_FS26_FS_BAD_WD_M_NOT_MASKED"/>
+                              <setting name="u16ErrmonM" value="SBC_FS26_FS_ERRMON_M_NOT_MASKED"/>
+                           </struct>
                         </struct>
                      </config_set>
                   </instance>
