@@ -67,6 +67,16 @@ boolean Cli_ArgGet(const char *pcArgs, uint8 argIdx, char *pcOut, uint16 outMax)
 void Cli_ListCommands(const char *pcFilter);
 
 /*!
+ * @brief       Command "sbc": FS26 debug over LPSPI0, see cli_sbc.c.
+ *
+ * @param[in]   argStr: Raw argument string.
+ * @param[out]  void
+ *
+ * @return      void
+ */
+void Cli_Cmd_Sbc(const char *argStr);
+
+/*!
  * @brief       Reset the CLI and print the banner.
  * @details     Called once before the scheduler starts; CLI_MainFunction()
  *              calls it automatically if the application skips it.

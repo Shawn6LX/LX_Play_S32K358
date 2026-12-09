@@ -26,6 +26,9 @@ extern "C"{
 *                                          INCLUDE FILES
 ==================================================================================================*/
 #include "sysctrl.h"
+#include "sbc.h"
+#include "CDD_Sbc_fs26.h"
+#include "CDD_Sbc_fs26_PBcfg.h"
 /*==================================================================================================
 *                      LOCAL TYPEDEFS(STRUCTURES, UNIONS, ENUMS) OR MACROS
 ==================================================================================================*/
@@ -33,6 +36,7 @@ extern "C"{
 /*==================================================================================================
 *                                 LOCAL CONSTANTS OR VARIABLES
 ==================================================================================================*/
+static uint8 Sysctrl_u8SbcProbe = (uint8)SBC_E_PARAM;
 
 /*==================================================================================================
 *                                 GLOBAL CONSTANTS OR VARIABLES
@@ -136,6 +140,34 @@ static void Sysctrl_Com_Init(void)
 
 }
 
+/*!
+ * @brief       Initialise the on-board FS26 SBC.
+ * @details     The read-only probe proves two things at once: that LPSPI0 shifts
+ *              a 32 bit frame and that the SBC answers with a consistent CRC.
+ *              It is safe, it writes nothing.
+ *
+ *              The full CDD init (Sbc_fs26_Init) is only built in when
+ *              SBC_CDD_INIT_AT_BOOT is STD_ON: it closes the INIT_FS window and
+ *              enables the 3 ms watchdog, so a service must already exist,
+ *              otherwise the SBC asserts RSTB / FS0B and resets the MCU.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sysctrl_Sbc_Init(void)
+{
+    Sbc_FrameType xFrame;
+
+    Sbc_Init();
+    Sysctrl_u8SbcProbe = (uint8)Sbc_Read(FALSE, SBC_ADDR_REG(SBC_REG_MAIN_DEVICEID), &xFrame);
+
+#if (STD_ON == SBC_CDD_INIT_AT_BOOT)
+    (void)Sbc_fs26_Init(&Sbc_fs26_xConfig);
+#endif
+}
+
 /*==================================================================================================
 *                                        GLOBAL FUNCTIONS
 ==================================================================================================*/
@@ -184,6 +216,14 @@ void Sysctrl_Init(void)
     Rm_Init(NULL_PTR);
 
     Sysctrl_Com_Init();
+
+    /* The SBC sits behind LPSPI0, so it is probed after the Spi driver. */
+    Sysctrl_Sbc_Init();
+}
+
+uint8 Sysctrl_Sbc_GetProbeStatus(void)
+{
+    return Sysctrl_u8SbcProbe;
 }
 
 /*==================================================================================================

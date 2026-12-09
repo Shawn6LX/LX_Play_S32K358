@@ -62,7 +62,7 @@ static void OSTask_500ms(void *pvParameters)
     while(1)
     {
         /* LED Flashing to notice Task is running. */
-        Dio_FlipChannel(DioConf_DioChannel_LED0_GREEN);
+        //Dio_FlipChannel(DioConf_DioChannel_LED0_GREEN);
 
         vTaskDelay(MTASK_DELAY_500_MS);
     }

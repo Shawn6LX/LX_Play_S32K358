@@ -58,6 +58,7 @@ const Cli_CmdType Cli_CmdTable[] =
     { "ver",    "show firmware and core clock",             Cli_Cmd_Ver    },
     { "led",    "led <red|green|blue> <on|off|toggle>",     Cli_Cmd_Led    },
     { "uptime", "show up time and free RTOS heap",          Cli_Cmd_Uptime },
+    { "sbc",    "sbc <boot|raw|id|st|rd|wr|stat|cdd>",      Cli_Cmd_Sbc    },
     { "reboot", "reset the MCU",                            Cli_Cmd_Reboot },
     { NULL_PTR, NULL_PTR,                                   NULL_PTR       }
 };

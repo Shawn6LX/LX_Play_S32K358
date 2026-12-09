@@ -39,6 +39,18 @@ boolean Sysctrl_Is_SW2_Triggered(void);
 void Sysctrl_DelayMs(uint32 delayMs);
 void Sysctrl_Init(void);
 
+/*!
+ * @brief       Result of the boot time SBC probe, Sbc_StatusType value.
+ * @details     SBC_OK when the FS26 answered a M_DEVICEID read with a valid CRC,
+ *              SBC_E_SPI / SBC_E_CRC otherwise.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      Sbc_StatusType as uint8.
+ */
+uint8 Sysctrl_Sbc_GetProbeStatus(void);
+
 #ifdef __cplusplus
 }
 #endif
