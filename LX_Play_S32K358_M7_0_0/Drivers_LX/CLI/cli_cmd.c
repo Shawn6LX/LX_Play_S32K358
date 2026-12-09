@@ -29,6 +29,7 @@ extern "C"{
 #include <stdio.h>
 #include <string.h>
 #include "cli.h"
+#include "sbc_cli.h"
 #include "Power_Ip_MC_ME.h"
 /*==================================================================================================
 *                      LOCAL TYPEDEFS(STRUCTURES, UNIONS, ENUMS) OR MACROS
@@ -58,6 +59,9 @@ const Cli_CmdType Cli_CmdTable[] =
     { "ver",    "show firmware and core clock",             Cli_Cmd_Ver    },
     { "led",    "led <red|green|blue> <on|off|toggle>",     Cli_Cmd_Led    },
     { "uptime", "show up time and free RTOS heap",          Cli_Cmd_Uptime },
+#if (STD_ON == SBC_CLI_ENABLE)
+    { "sbc",    "sbc <info|status|flags|wd|fault|rd|help>", Sbc_Cli_Cmd    },
+#endif
     { "reboot", "reset the MCU",                            Cli_Cmd_Reboot },
     { NULL_PTR, NULL_PTR,                                   NULL_PTR       }
 };

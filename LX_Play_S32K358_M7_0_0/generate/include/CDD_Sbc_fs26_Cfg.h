@@ -119,17 +119,17 @@ extern "C"{
 /**
 * @brief   Switches the Sbc_fs26_SetWakeup and Sbc_fs26_GetWakeup functions ON or OFF.
 */
-#define SBC_FS26_WAKEUP_API           (STD_OFF)
+#define SBC_FS26_WAKEUP_API           (STD_ON)
 
 /**
 * @brief   Switches the Sbc_fs26_SetLDT and Sbc_fs26_GetLDTValue functions ON or OFF.
 */
-#define SBC_FS26_LDT_FUNCTION_API           (STD_OFF)
+#define SBC_FS26_LDT_FUNCTION_API           (STD_ON)
 
 /**
 * @brief   Switches the Sbc_fs26_SetAmux function ON or OFF.
 */
-#define SBC_FS26_AMUX_CHANNEL_API           (STD_OFF)
+#define SBC_FS26_AMUX_CHANNEL_API           (STD_ON)
 
 /**
 * @brief   Switches the Sbc_fs26_SetRegulatorState function ON or OFF.
@@ -144,7 +144,7 @@ extern "C"{
 /**
 * @brief   Pre-compile Support.
 */
-#define SBC_FS26_PRECOMPILE_SUPPORT         (STD_OFF)
+#define SBC_FS26_PRECOMPILE_SUPPORT         (STD_ON)
 
 /**
 * @brief   External watchdog used.
@@ -199,7 +199,7 @@ extern "C"{
  * @brief Maximum time allowed for an asynchronous SPI transmission to complete before a timeout is reported.
  * @details Applies only when a read or write operation must finish before execution can proceed.
  */
-#define SBC_FS26_ASYNC_TIMEOUT_U32      ((uint32)1U)
+#define SBC_FS26_ASYNC_TIMEOUT_U32      ((uint32)10000U)
 /**
 * @brief   SPI use.
 */

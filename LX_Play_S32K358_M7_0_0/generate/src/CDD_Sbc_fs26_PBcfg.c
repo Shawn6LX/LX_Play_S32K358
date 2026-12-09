@@ -232,7 +232,7 @@ static const Sbc_fs26_DemConfigType demConfig =
 
 /* Driver configuration
    This structure is used as a parameter for Sbc_fs26_Init function */
-const Sbc_fs26_ConfigType Sbc_fs26_xConfig =
+const Sbc_fs26_ConfigType Sbc_fs26_xConfigPredefined =
 {
     &sbcInitConfig,
     SBC_FS26_WD_CHALLENGER,

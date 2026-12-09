@@ -26,6 +26,9 @@ extern "C"{
 *                                          INCLUDE FILES
 ==================================================================================================*/
 #include "sysctrl.h"
+#include "sbc.h"
+#include "CDD_Sbc_fs26.h"
+#include "CDD_Sbc_fs26_PBcfg.h"
 /*==================================================================================================
 *                      LOCAL TYPEDEFS(STRUCTURES, UNIONS, ENUMS) OR MACROS
 ==================================================================================================*/
@@ -33,6 +36,7 @@ extern "C"{
 /*==================================================================================================
 *                                 LOCAL CONSTANTS OR VARIABLES
 ==================================================================================================*/
+static Std_ReturnType Sysctrl_eSbcInitResult = (Std_ReturnType)E_NOT_OK;
 
 /*==================================================================================================
 *                                 GLOBAL CONSTANTS OR VARIABLES
@@ -136,6 +140,32 @@ static void Sysctrl_Com_Init(void)
 
 }
 
+/*!
+ * @brief       Initialise the on-board FS26 SBC.
+ * @details     Integration Manual chapter 4.1 ordering: Mcu, Platform, Port, Mcl
+ *              and Spi are already initialized when this function runs, the SBC
+ *              driver comes last. The precompile switch mirrors the Mcu_Init and
+ *              Spi_Init calls above:
+ *                - SBC_FS26_PRECOMPILE_SUPPORT = STD_ON  -> Sbc_fs26_Init(NULL_PTR)
+ *                - SBC_FS26_PRECOMPILE_SUPPORT = STD_OFF -> Sbc_fs26_Init(&Sbc_fs26_xConfig)
+ *              Sbc_Init() also reads the identification and the fail-safe flags and
+ *              closes the INIT_FS window when SBC_INIT_DEVICE is STD_ON (this is
+ *              what starts the FS26 watchdog, see sbc.h).
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sysctrl_Sbc_Init(void)
+{
+#if (STD_ON == SBC_FS26_PRECOMPILE_SUPPORT)
+    Sysctrl_eSbcInitResult = Sbc_Init(NULL_PTR);
+#else
+    Sysctrl_eSbcInitResult = Sbc_Init(&Sbc_fs26_xConfig);
+#endif
+}
+
 /*==================================================================================================
 *                                        GLOBAL FUNCTIONS
 ==================================================================================================*/
@@ -184,6 +214,14 @@ void Sysctrl_Init(void)
     Rm_Init(NULL_PTR);
 
     Sysctrl_Com_Init();
+
+    /* The SBC sits behind LPSPI0, so it is probed after the Spi driver. */
+    Sysctrl_Sbc_Init();
+}
+
+Std_ReturnType Sysctrl_GetSbcInitResult(void)
+{
+    return Sysctrl_eSbcInitResult;
 }
 
 /*==================================================================================================

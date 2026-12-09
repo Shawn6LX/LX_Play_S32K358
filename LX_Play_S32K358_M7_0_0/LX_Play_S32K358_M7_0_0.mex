@@ -9567,7 +9567,7 @@
                                  <setting name="Name" value="SpiSequence_0"/>
                                  <setting name="SpiInterruptibleSequence" value="false"/>
                                  <array name="SpiSeqEndNotification">
-                                    <setting name="0" value="NULL_PTR"/>
+                                    <setting name="0" value="Sbc_fs26_SpiNotification"/>
                                  </array>
                                  <setting name="SpiSequenceId" value="0"/>
                                  <setting name="SpiEnableDmaFastTransfer" value="false"/>
@@ -9656,22 +9656,22 @@
                         <setting name="Name" value="Sbc_fs26"/>
                         <struct name="ConfigTimeSupport">
                            <setting name="POST_BUILD_VARIANT_USED" value="false"/>
-                           <setting name="IMPLEMENTATION_CONFIG_VARIANT" value="VARIANT-POST-BUILD"/>
+                           <setting name="IMPLEMENTATION_CONFIG_VARIANT" value="VARIANT-PRE-COMPILE"/>
                         </struct>
-                        <struct name="GeneralConfig" quick_selection="Default">
+                        <struct name="GeneralConfig">
                            <setting name="Name" value="GeneralConfig"/>
                            <setting name="SbcDevErrorDetect" value="true"/>
                            <setting name="SbcDisableDemReportError" value="true"/>
                            <setting name="SbcVersionInfoApi" value="false"/>
-                           <setting name="SbcWakeupApi" value="false"/>
-                           <setting name="SbcLDTApi" value="false"/>
-                           <setting name="SbcAmuxApi" value="false"/>
+                           <setting name="SbcWakeupApi" value="true"/>
+                           <setting name="SbcLDTApi" value="true"/>
+                           <setting name="SbcAmuxApi" value="true"/>
                            <setting name="SbcRegulatorApi" value="false"/>
                            <setting name="SbcAbist2Api" value="false"/>
                            <setting name="SbcTimeoutMechanism" value="TICKS"/>
                            <setting name="SbcTimeoutMethod" value="OSIF_COUNTER_SYSTEM"/>
                            <setting name="SbcTimeout" value="10000"/>
-                           <setting name="SbcAsyncTimeout" value="1"/>
+                           <setting name="SbcAsyncTimeout" value="10000"/>
                            <setting name="SbcEnableUserModeSupport" value="false"/>
                         </struct>
                         <struct name="CommonPublishedInformation" quick_selection="Default">

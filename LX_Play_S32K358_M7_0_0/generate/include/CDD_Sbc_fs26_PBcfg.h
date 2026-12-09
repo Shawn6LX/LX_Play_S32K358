@@ -79,7 +79,7 @@ extern "C"{
 *                                GLOBAL VARIABLE DECLARATIONS
 ==================================================================================================*/
 #define SBC_FS26_CONFIG_PB \
-    extern const Sbc_fs26_ConfigType Sbc_fs26_xConfig;
+    extern const Sbc_fs26_ConfigType Sbc_fs26_xConfigPredefined;
 
 /*==================================================================================================
 *                                    FUNCTION PROTOTYPES

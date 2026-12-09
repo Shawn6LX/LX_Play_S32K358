@@ -135,6 +135,7 @@ extern "C"{
 /* List Of Notification Functions */
 /* Job start/end Notifications */
 /* Sequence End Notifications */
+extern void Sbc_fs26_SpiNotification(void); /* End Notification for Sequence SpiSequence_0 */
 
 #define SPI_STOP_SEC_CODE
 #include "Spi_MemMap.h"
@@ -254,7 +255,7 @@ static const Spi_SequenceConfigType Spi_SequenceConfig_SpiSequence_0 =
         (Spi_JobType)1U,  /* Number of Job in Seq */
         (uint32)SPI_SPURIOUS_ID_U32,
         Spi_SpiSequence_0_JobAssignment, /* List of Jobs */
-        NULL_PTR, /* End Notification */
+        &Sbc_fs26_SpiNotification, /* End Notification */
         (uint8)FALSE  /* Interruptible */
         #if ((SPI_DMA_USED == STD_ON) && (SPI_ENABLE_DMAFASTTRANSFER_SUPPORT == STD_ON))
         ,(boolean)FALSE /* Enable Dma fast transfer */

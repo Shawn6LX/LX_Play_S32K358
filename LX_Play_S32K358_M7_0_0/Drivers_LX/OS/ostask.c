@@ -14,6 +14,14 @@ static void OSTask_10ms(void *pvParameters)
         UART_MainFunction();
         CLI_MainFunction();
 
+#if (STD_ON == SBC_MODULE_ENABLE)
+        /* FS26 supervision: watchdog refresh, FS0B / fault / thermal monitors.
+         * The call period has to meet the watchdog window, see
+         * SBC_WDG_SERVICE_PERIOD_MS and the compile time check in sbc.h. */
+        Sbc_MainFunction();
+#endif
+        Spi_MainFunction_Handling();
+
         vTaskDelay(MTASK_DELAY_10_MS);
     }
 }
@@ -93,7 +101,6 @@ void OSTask_RTOS_Startup(void)
 {
     vTaskStartScheduler();
 }
-
 
 
 
