@@ -3,6 +3,7 @@
 	<name>LX_Play_S32K358_M7_0_0</name>
 	<comment></comment>
 	<projects>
+		<project>LX_Play_S32K358_M7_0_2</project>
 	</projects>
 	<buildSpec>
 		<buildCommand>

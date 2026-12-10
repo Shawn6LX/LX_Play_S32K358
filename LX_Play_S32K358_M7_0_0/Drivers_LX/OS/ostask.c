@@ -36,7 +36,6 @@ static void OSTask_50ms(void *pvParameters)
         vTaskDelay(MTASK_DELAY_50_MS);
     }
 }
-#endif
 
 static void OSTask_100ms(void *pvParameters)
 {
@@ -55,6 +54,7 @@ static void OSTask_100ms(void *pvParameters)
         vTaskDelay(MTASK_DELAY_100_MS);
     }
 }
+#endif
 
 static void OSTask_500ms(void *pvParameters)
 {
@@ -82,7 +82,7 @@ void OSTask_RTOS_Init(void)
      */
     xTaskCreate(OSTask_10ms,    "10ms_Task",    MTASK_STACK_2K ,  NULL,   8, NULL);
     // xTaskCreate(OSTask_50ms,    "50ms_Task",    MTASK_STACK_1K ,  NULL,   6, NULL);
-    xTaskCreate(OSTask_100ms,   "100ms_Task",   MTASK_STACK_2K ,  NULL,   4, NULL);
+    //xTaskCreate(OSTask_100ms,   "100ms_Task",   MTASK_STACK_2K ,  NULL,   4, NULL);
     xTaskCreate(OSTask_500ms,   "500ms_Task",   MTASK_STACK_1K ,  NULL,   2, NULL);
 
     //LOG_PRINT_INFO("Initialization Complete. MCU Freq: %dMhz.", Delay_GetMcuFreq());
