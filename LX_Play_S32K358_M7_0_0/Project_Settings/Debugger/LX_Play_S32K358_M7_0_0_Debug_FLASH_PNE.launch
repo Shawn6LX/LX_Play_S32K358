@@ -6,7 +6,6 @@
     <stringAttribute key="com.nxp.s32ds.ext.cdt.debug.svd.svd_path" value=""/>
     <booleanAttribute key="com.nxp.s32ds.ext.cdt.debug.svd.use_default" value="true"/>
     <listAttribute key="com.pemicro.debug.gdbjtag.pne.ELVES">
-        <listEntry value="${project_loc:LX_Play_S32K358_M7_0_0}/../LX_Play_S32K358_M7_0_2/Debug_FLASH/LX_Play_S32K358_M7_0_2.elf"/>
     </listAttribute>
     <listAttribute key="com.pemicro.debug.gdbjtag.pne.ELVES_OFFSET">
         <listEntry value=""/>

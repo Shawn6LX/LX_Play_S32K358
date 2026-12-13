@@ -57,12 +57,12 @@ MEMORY
     int_sram_c0                : ORIGIN = 0x20400000, LENGTH = 0x0001FF00    /* 128KB. include int_sram_fls_rsv_c0 */
     int_sram_fls_rsv_c0        : ORIGIN = 0x2041FF00, LENGTH = 0x00000100
     int_sram_no_cacheable_c0   : ORIGIN = 0x20420000, LENGTH = 0x00020000    /* 128KB, needs to include int_results */
-    ram_end_c0                 : ORIGIN = 0x20440000, LENGTH = 0x00000000    /* End of core 0 ram */
 
-    int_sram_c2                : ORIGIN = 0x20440000, LENGTH = 0x0001FF00    /* 128KB, include int_sram_fls_rsv_c2 */
-    int_sram_fls_rsv_c2        : ORIGIN = 0x2045FF00, LENGTH = 0x00000100
-    int_sram_no_cacheable_c2   : ORIGIN = 0x20460000, LENGTH = 0x00020000    /* 128KB, needs to include int_results  */
-    ram_end_c2                 : ORIGIN = 0x20480000, LENGTH = 0x00000000    /* End of core 2 ram */
+    /* Second SRAM half. It belonged to core 2 before. This RAM debug build runs
+     * core 0 alone, so the 256KB are handed over to core 0. */
+    int_sram_c0_hi             : ORIGIN = 0x20440000, LENGTH = 0x0003FF00    /* 256KB minus int_sram_fls_rsv_c0_hi */
+    int_sram_fls_rsv_c0_hi     : ORIGIN = 0x2047FF00, LENGTH = 0x00000100
+    ram_end_c0                 : ORIGIN = 0x20480000, LENGTH = 0x00000000    /* End of core 0 ram */
 
     int_sram_shareable         : ORIGIN = 0x20480000, LENGTH = 0x00040000    /* 256KB */
     ram_rsvd2                  : ORIGIN = 0x204C0000, LENGTH = 0             /* End of SRAM */
@@ -121,7 +121,7 @@ SECTIONS
         *(.mcal_bss)
         . = ALIGN(4);
         __sram_bss_end = .;
-    } > int_sram_c0
+    } > int_sram_c0_hi
     /* heap section */
     .heap (NOLOAD):
     {
@@ -265,7 +265,8 @@ SECTIONS
     __ROM_NO_CACHEABLE_START = 0;
     __ROM_NO_CACHEABLE_END   = 0;
     __RAM_CACHEABLE_START    = ORIGIN(int_sram_c0);
-    __RAM_CACHEABLE_SIZE     = 0x11;  /* 128kbyte in power of 2 */
+    __RAM_CACHEABLE_SIZE     = 0x13;  /* 512kbyte in power of 2, region 6 covers 0x20400000-0x2047FFFF.
+                                       * The non-cacheable region 7 still shadows 0x20420000-0x2043FFFF. */
     __ROM_CACHEABLE_START    = 0;
     __ROM_CACHEABLE_END      = 0;
     __ROM_CODE_START         = 0x00400000;

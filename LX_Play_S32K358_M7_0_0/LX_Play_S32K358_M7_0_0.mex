@@ -1262,7 +1262,7 @@
                                        <struct name="McuCore4Configuration">
                                           <setting name="Name" value="McuCore4Configuration"/>
                                           <setting name="McuCoreUnderMcuControl" value="true"/>
-                                          <setting name="McuCoreClockEnable" value="true"/>
+                                          <setting name="McuCoreClockEnable" value="false"/>
                                           <setting name="McuCoreBootAddress" value="0x700000"/>
                                           <setting name="McuCoreBootAddressLinkerSym" value=""/>
                                        </struct>

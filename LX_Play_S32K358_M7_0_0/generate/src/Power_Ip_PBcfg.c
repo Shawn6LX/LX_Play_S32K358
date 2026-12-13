@@ -191,7 +191,7 @@ static const Power_Ip_MC_ME_CoreConfigType Power_Ip_MC_ME_aPartition0CoreConfigP
         /* The process configuration register value of the core. */
         MC_ME_PRTN0_CORE4_PCONF_CCE
         (
-            MC_ME_PRTNX_COREX_PCONF_CCE_EN_U32
+            MC_ME_PRTNX_COREX_PCONF_CCE_DIS_U32
         )
     },
 
