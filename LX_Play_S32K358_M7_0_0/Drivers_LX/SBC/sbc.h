@@ -41,6 +41,7 @@ extern "C" {
 ==================================================================================================*/
 #include "Global_Cfg.h"
 #include "CDD_Sbc_fs26.h"
+#include "CDD_Sbc_fs26_Regs.h"
 /*==================================================================================================
 *                                       DEFINES AND MACROS
 ==================================================================================================*/
@@ -60,6 +61,11 @@ extern "C" {
 *          watchdog window is still shorter than the task period.
 */
 #define SBC_INIT_DEVICE                     (STD_OFF)
+
+/**
+ * @brief Maximum Duration allowed for Async SPI complete before a timeout is reported.
+ */
+#define SBC_ASYNC_TIMEOUT_MS                (SBC_FS26_ASYNC_TIMEOUT_U32/1000U)
 
 /**
 * @brief   Period in ms of the task that calls Sbc_MainFunction().
@@ -148,6 +154,23 @@ extern "C" {
 *                              TYPEDEFS (STRUCTURES, UNIONS, ENUMS)
 ==================================================================================================*/
 /*!
+ * @brief   Reset cause of the MCU, SSR-SbcMon-001.
+ * @details Only SBC_RESET_PIN_RSTB (MCU_F_EXR_RESET, the RSTB pin) means the SBC
+ *          reset the MCU. The FS26 RSTB_EVENT bit is a latched event and is set at
+ *          every FS26 power-up as well, so it cannot answer the question alone.
+ */
+typedef enum
+{
+    SBC_RESET_UNKNOWN = 0U,     /*!< Mcu_GetResetReason was undefined, or the MCU is not initialized. */
+    SBC_RESET_PIN_RSTB,         /*!< External reset through the RSTB pin, FS26. */
+    SBC_RESET_DEBUG,            /*!< JTAG reset or debug functional reset, debugger. */
+    SBC_RESET_SOFTWARE,         /*!< Software functional or destructive reset. */
+    SBC_RESET_POWER_ON,         /*!< Power-on reset. */
+    SBC_RESET_MULTIPLE,         /*!< More than one reset source logged. */
+    SBC_RESET_OTHER             /*!< Any other reset source. */
+} Sbc_ResetCauseType;
+
+/*!
  * @brief   Snapshot of the SBC monitor.
  */
 typedef struct
@@ -164,7 +187,10 @@ typedef struct
     uint16                  u16TsdFlg;          /*!< Last M_TSD_FLG. */
     uint8                   u8FaultCounter;     /*!< Last fault error counter value. */
     boolean                 bWatchdogEnabled;   /*!< TRUE once INIT_FS has been closed. */
-    boolean                 bResetByRstb;       /*!< SSR-SbcMon-001: the SBC reset the MCU. */
+    boolean                 bRSTBEvent;         /*!< FS26 RSTB_EVENT (latched). */
+    boolean                 bExtRSTB;           /*!< FS26 External Reset. */
+    Sbc_ResetCauseType      eResetCause;        /*!< SSR-SbcMon-001: reset cause from Mcu_GetResetReason(). */
+    boolean                 bInitDeviceRequested; /*!< TRUE once Sbc_fs26_InitDevice was called. */
     boolean                 bDebugMode;         /*!< SSR-SbcMon-012: sample was taken in debug entry. */
     boolean                 bRstbPathChecked;   /*!< SSR-SbcMon-008 done. */
     boolean                 bRstbPathOk;        /*!< SSR-SbcMon-008 result. */
@@ -192,13 +218,51 @@ typedef struct
  *              Reads the identification, the reset cause, the fail-safe flags and
  *              the FCCU configuration, then optionally closes INIT_FS.
  *
- * @param[in]   pConfig: post-build configuration, NULL_PTR when the driver is built
- *                       with SBC_FS26_PRECOMPILE_SUPPORT = STD_ON.
+ * @param[in]   void
  * @param[out]  void
  *
- * @return      E_OK when the driver is ready, E_NOT_OK otherwise.
+ * @return      void
  */
-Std_ReturnType Sbc_Init(const Sbc_fs26_ConfigType *pConfig);
+void Sbc_Init(void);
+
+/*!
+ * @brief       Reset cause of the MCU. SSR-SbcMon-001.
+ * @details     Sampled once in Sbc_Init() from Mcu_GetResetReason(). Only
+ *              SBC_RESET_PIN_RSTB (MCU_F_EXR_RESET) means the MCU was reset by
+ *              the FS26 RSTB pin. A debugger reset (Debug_RAM) gives
+ *              SBC_RESET_DEBUG, a cold start gives SBC_RESET_POWER_ON.
+ *
+ * @param[in]   void
+ * @param[out]  pCause: reset cause.
+ *
+ * @return      E_OK on success, E_NOT_OK otherwise.
+ */
+Std_ReturnType Sbc_GetResetCause(Sbc_ResetCauseType *pCause);
+
+/*!
+ * @brief       Text of a reset cause.
+ *
+ * @param[in]   eCause: reset cause.
+ * @param[out]  void
+ *
+ * @return      Read only string, never NULL_PTR.
+ */
+const char *Sbc_ResetCauseName(Sbc_ResetCauseType eCause);
+
+/*!
+ * @brief       Clear the latched FS26 reset event flags (RSTB_EVENT, EXT_RSTB).
+ * @details     FS_SAFE_IOS_1 is clear-on-write: writing '1' clears the latched
+ *              event bit. Sbc_Init() samples the flags first and calls this
+ *              afterwards, so a set flag at the next boot means a new reset event
+ *              since the clear. Note the FS26 asserts RSTB at its own power-up as
+ *              well, so the first boot after power-on will always read 1.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      E_OK on success, E_NOT_OK otherwise.
+ */
+Std_ReturnType Sbc_ClearResetFlags(void);
 
 /*!
  * @brief       Cyclic supervision, call it from the SBC task.

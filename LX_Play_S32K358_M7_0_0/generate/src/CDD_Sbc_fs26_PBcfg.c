@@ -163,13 +163,13 @@ static const Sbc_fs26_InitConfigType sbcInitConfig =
     },
     /* FS_WDW_DURATION register */
     {
-        SBC_FS26_FS_WDW_PERIOD_3MS,
+        SBC_FS26_FS_WDW_PERIOD_12MS,
         SBC_FS26_FS_WDW_DC_62C_37O,
         SBC_FS26_FS_WDW_RECOVERY_64MS
     },
     /* FS_I_SAFE_INPUTS register */
     {
-        SBC_FS26_FS_FCCU_CFG_NO,
+        SBC_FS26_FS_FCCU_CFG_PAIR,
         SBC_FS26_FS_FCCU12_FLT_POL_0_1,
         SBC_FS26_FS_FCCU1_FLT_POL_LOW,
         SBC_FS26_FS_FCCU2_FLT_POL_LOW,

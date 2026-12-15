@@ -139,7 +139,7 @@ extern "C"{
 /**
 * @brief   Switches the Sbc_fs26_PerformAbist2Check function ON or OFF.
 */
-#define SBC_FS26_ABIST2_CHECK_API           (STD_OFF)
+#define SBC_FS26_ABIST2_CHECK_API           (STD_ON)
 
 /**
 * @brief   Pre-compile Support.
@@ -199,7 +199,7 @@ extern "C"{
  * @brief Maximum time allowed for an asynchronous SPI transmission to complete before a timeout is reported.
  * @details Applies only when a read or write operation must finish before execution can proceed.
  */
-#define SBC_FS26_ASYNC_TIMEOUT_U32      ((uint32)10000U)
+#define SBC_FS26_ASYNC_TIMEOUT_U32      ((uint32)1000U)
 /**
 * @brief   SPI use.
 */

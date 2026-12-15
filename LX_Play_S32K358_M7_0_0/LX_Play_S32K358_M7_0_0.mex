@@ -43,6 +43,12 @@
                <pin_label pin_num="R17" pin_signal="PTB1" label="FS26_MOSI" identifier="FS26_MOSI"/>
                <pin_label pin_num="N15" pin_signal="PTC8" label="FS26_SCLK" identifier="FS26_SCLK"/>
                <pin_label pin_num="P16" pin_signal="PTB0" label="FS26_CSB" identifier="FS26_CSB"/>
+               <pin_label pin_num="D2" pin_signal="PTE15" label="FS26_FCCU1" identifier="FS26_FCCU1"/>
+               <pin_label pin_num="C2" pin_signal="PTE16" label="FS26_FCCU2" identifier="FS26_FCCU2"/>
+               <pin_label pin_num="D11" pin_signal="PTE18" label="FS26_INTB" identifier="FS26_INTB"/>
+               <pin_label pin_num="F17" pin_signal="PTD3" label="FS26_FS0B" identifier="FS26_FS0B"/>
+               <pin_label pin_num="E17" pin_signal="PTD23" label="FS26_FS0B" identifier="FS26_FS0B"/>
+               <pin_label pin_num="D16" pin_signal="PTD24" label="FS26_FS1B" identifier="FS26_FS1B"/>
             </pin_labels>
          </pins_profile>
          <functions_list>
@@ -108,6 +114,23 @@
                   <pin peripheral="LPSPI0" signal="lpspi0_pcs0" pin_num="P16" pin_signal="PTB0">
                      <pin_features>
                         <pin_feature name="direction" value="OUTPUT"/>
+                     </pin_features>
+                  </pin>
+                  <pin peripheral="FCCU" signal="fccu_err0" pin_num="D2" pin_signal="PTE15"/>
+                  <pin peripheral="FCCU" signal="fccu_err1" pin_num="C2" pin_signal="PTE16"/>
+                  <pin peripheral="SIUL2" signal="gpio, 146" pin_num="D11" pin_signal="PTE18">
+                     <pin_features>
+                        <pin_feature name="direction" value="INPUT"/>
+                     </pin_features>
+                  </pin>
+                  <pin peripheral="SIUL2" signal="gpio, 119" pin_num="E17" pin_signal="PTD23">
+                     <pin_features>
+                        <pin_feature name="direction" value="INPUT"/>
+                     </pin_features>
+                  </pin>
+                  <pin peripheral="SIUL2" signal="gpio, 120" pin_num="D16" pin_signal="PTD24">
+                     <pin_features>
+                        <pin_feature name="direction" value="INPUT"/>
                      </pin_features>
                   </pin>
                </pins>
@@ -3598,6 +3621,34 @@
                                  <array name="DioChannelGroup"/>
                                  <array name="DioPortEcucPartitionRef"/>
                               </struct>
+                              <struct name="2">
+                                 <setting name="Name" value="EL"/>
+                                 <setting name="DioPortId" value="8"/>
+                                 <array name="DioChannel">
+                                    <struct name="0">
+                                       <setting name="Name" value="FS26_FCCU1"/>
+                                       <setting name="DioChannelId" value="15"/>
+                                       <setting name="PDACSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <array name="DioChannelEcucPartitionRef"/>
+                                    </struct>
+                                 </array>
+                                 <array name="DioChannelGroup"/>
+                                 <array name="DioPortEcucPartitionRef"/>
+                              </struct>
+                              <struct name="3">
+                                 <setting name="Name" value="EH"/>
+                                 <setting name="DioPortId" value="9"/>
+                                 <array name="DioChannel">
+                                    <struct name="0">
+                                       <setting name="Name" value="FS26_FCCU2"/>
+                                       <setting name="DioChannelId" value="0"/>
+                                       <setting name="PDACSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <array name="DioChannelEcucPartitionRef"/>
+                                    </struct>
+                                 </array>
+                                 <array name="DioChannelGroup"/>
+                                 <array name="DioPortEcucPartitionRef"/>
+                              </struct>
                            </array>
                         </struct>
                         <struct name="CommonPublishedInformation" quick_selection="Default">
@@ -3968,6 +4019,111 @@
                                        <setting name="PortPinInvertControl" value="false"/>
                                        <setting name="PortPinSiul2Instance" value="SIUL2_0"/>
                                        <setting name="PortPinId" value="10"/>
+                                       <setting name="PortPinInitialMode" value="PORT_GPIO_MODE"/>
+                                       <setting name="OBEGroupSelect" value="NO_OBE_GROUP"/>
+                                       <setting name="MscrPdacSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <setting name="ImcrPdacSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <array name="IGFSettings"/>
+                                       <array name="PortPinEcucPartitionRef"/>
+                                    </struct>
+                                    <struct name="10">
+                                       <setting name="Name" value="PortPin_10"/>
+                                       <setting name="PortPinPue" value="false"/>
+                                       <setting name="PortPinPus" value="false"/>
+                                       <setting name="PortPinSafeMode" value="false"/>
+                                       <setting name="PortPinDse" value="false"/>
+                                       <setting name="PortPinWithReadBack" value="false"/>
+                                       <setting name="PortPinPke" value="false"/>
+                                       <setting name="PortPinIfe" value="false"/>
+                                       <setting name="PortPinDirectionChangeable" value="true"/>
+                                       <setting name="PortPinModeChangeable" value="true"/>
+                                       <setting name="PortPinInvertControl" value="false"/>
+                                       <setting name="PortPinSiul2Instance" value="SIUL2_0"/>
+                                       <setting name="PortPinId" value="11"/>
+                                       <setting name="PortPinInitialMode" value="PORT_GPIO_MODE"/>
+                                       <setting name="OBEGroupSelect" value="NO_OBE_GROUP"/>
+                                       <setting name="MscrPdacSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <setting name="ImcrPdacSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <array name="IGFSettings"/>
+                                       <array name="PortPinEcucPartitionRef"/>
+                                    </struct>
+                                    <struct name="11">
+                                       <setting name="Name" value="PortPin_11"/>
+                                       <setting name="PortPinPue" value="false"/>
+                                       <setting name="PortPinPus" value="false"/>
+                                       <setting name="PortPinSafeMode" value="false"/>
+                                       <setting name="PortPinDse" value="false"/>
+                                       <setting name="PortPinWithReadBack" value="false"/>
+                                       <setting name="PortPinPke" value="false"/>
+                                       <setting name="PortPinIfe" value="false"/>
+                                       <setting name="PortPinDirectionChangeable" value="true"/>
+                                       <setting name="PortPinModeChangeable" value="true"/>
+                                       <setting name="PortPinInvertControl" value="false"/>
+                                       <setting name="PortPinSiul2Instance" value="SIUL2_0"/>
+                                       <setting name="PortPinId" value="12"/>
+                                       <setting name="PortPinInitialMode" value="PORT_GPIO_MODE"/>
+                                       <setting name="OBEGroupSelect" value="NO_OBE_GROUP"/>
+                                       <setting name="MscrPdacSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <setting name="ImcrPdacSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <array name="IGFSettings"/>
+                                       <array name="PortPinEcucPartitionRef"/>
+                                    </struct>
+                                    <struct name="12">
+                                       <setting name="Name" value="PortPin_12"/>
+                                       <setting name="PortPinPue" value="false"/>
+                                       <setting name="PortPinPus" value="false"/>
+                                       <setting name="PortPinSafeMode" value="false"/>
+                                       <setting name="PortPinDse" value="false"/>
+                                       <setting name="PortPinWithReadBack" value="false"/>
+                                       <setting name="PortPinPke" value="false"/>
+                                       <setting name="PortPinIfe" value="false"/>
+                                       <setting name="PortPinDirectionChangeable" value="true"/>
+                                       <setting name="PortPinModeChangeable" value="true"/>
+                                       <setting name="PortPinInvertControl" value="false"/>
+                                       <setting name="PortPinSiul2Instance" value="SIUL2_0"/>
+                                       <setting name="PortPinId" value="13"/>
+                                       <setting name="PortPinInitialMode" value="PORT_GPIO_MODE"/>
+                                       <setting name="OBEGroupSelect" value="NO_OBE_GROUP"/>
+                                       <setting name="MscrPdacSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <setting name="ImcrPdacSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <array name="IGFSettings"/>
+                                       <array name="PortPinEcucPartitionRef"/>
+                                    </struct>
+                                    <struct name="13">
+                                       <setting name="Name" value="PortPin_13"/>
+                                       <setting name="PortPinPue" value="false"/>
+                                       <setting name="PortPinPus" value="false"/>
+                                       <setting name="PortPinSafeMode" value="false"/>
+                                       <setting name="PortPinDse" value="false"/>
+                                       <setting name="PortPinWithReadBack" value="false"/>
+                                       <setting name="PortPinPke" value="false"/>
+                                       <setting name="PortPinIfe" value="false"/>
+                                       <setting name="PortPinDirectionChangeable" value="true"/>
+                                       <setting name="PortPinModeChangeable" value="true"/>
+                                       <setting name="PortPinInvertControl" value="false"/>
+                                       <setting name="PortPinSiul2Instance" value="SIUL2_0"/>
+                                       <setting name="PortPinId" value="14"/>
+                                       <setting name="PortPinInitialMode" value="PORT_GPIO_MODE"/>
+                                       <setting name="OBEGroupSelect" value="NO_OBE_GROUP"/>
+                                       <setting name="MscrPdacSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <setting name="ImcrPdacSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <array name="IGFSettings"/>
+                                       <array name="PortPinEcucPartitionRef"/>
+                                    </struct>
+                                    <struct name="14">
+                                       <setting name="Name" value="PortPin_14"/>
+                                       <setting name="PortPinPue" value="false"/>
+                                       <setting name="PortPinPus" value="false"/>
+                                       <setting name="PortPinSafeMode" value="false"/>
+                                       <setting name="PortPinDse" value="false"/>
+                                       <setting name="PortPinWithReadBack" value="false"/>
+                                       <setting name="PortPinPke" value="false"/>
+                                       <setting name="PortPinIfe" value="false"/>
+                                       <setting name="PortPinDirectionChangeable" value="true"/>
+                                       <setting name="PortPinModeChangeable" value="true"/>
+                                       <setting name="PortPinInvertControl" value="false"/>
+                                       <setting name="PortPinSiul2Instance" value="SIUL2_0"/>
+                                       <setting name="PortPinId" value="15"/>
                                        <setting name="PortPinInitialMode" value="PORT_GPIO_MODE"/>
                                        <setting name="OBEGroupSelect" value="NO_OBE_GROUP"/>
                                        <setting name="MscrPdacSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
@@ -9667,11 +9823,11 @@
                            <setting name="SbcLDTApi" value="true"/>
                            <setting name="SbcAmuxApi" value="true"/>
                            <setting name="SbcRegulatorApi" value="false"/>
-                           <setting name="SbcAbist2Api" value="false"/>
+                           <setting name="SbcAbist2Api" value="true"/>
                            <setting name="SbcTimeoutMechanism" value="TICKS"/>
                            <setting name="SbcTimeoutMethod" value="OSIF_COUNTER_SYSTEM"/>
                            <setting name="SbcTimeout" value="10000"/>
-                           <setting name="SbcAsyncTimeout" value="10000"/>
+                           <setting name="SbcAsyncTimeout" value="1000"/>
                            <setting name="SbcEnableUserModeSupport" value="false"/>
                         </struct>
                         <struct name="CommonPublishedInformation" quick_selection="Default">
@@ -9693,7 +9849,7 @@
                            <setting name="SpiAsync" value="true"/>
                            <setting name="SbcQueueLength" value="16"/>
                         </struct>
-                        <struct name="DriverConfig" quick_selection="Default">
+                        <struct name="DriverConfig">
                            <setting name="Name" value="DriverConfig"/>
                            <setting name="ExternalWatchdog" value="false"/>
                            <setting name="CloseInitFS" value="true"/>
@@ -9708,7 +9864,7 @@
                            <array name="SbcCheckWatchdogRefreshNotification"/>
                            <setting name="SbcDisableWatchdogTimer" value="false"/>
                         </struct>
-                        <struct name="InitConfig" quick_selection="Default">
+                        <struct name="InitConfig">
                            <setting name="Name" value="InitConfig"/>
                            <struct name="ovuvSafe1Reg" quick_selection="Default">
                               <setting name="Name" value="ovuvSafe1Reg"/>
@@ -9732,15 +9888,15 @@
                               <setting name="u16VmonTrk1OvFs" value="SBC_FS26_FS_VMON_TRK1_OV_FS_REACTION_RSTB_FS0B"/>
                               <setting name="u16VmonTrk1UvFs" value="SBC_FS26_FS_VMON_TRK1_UV_FS_REACTION_FS0B"/>
                            </struct>
-                           <struct name="wdCfgReg" quick_selection="Default">
+                           <struct name="wdCfgReg">
                               <setting name="Name" value="wdCfgReg"/>
                               <setting name="u16WdErrLimit" value="SBC_FS26_FS_WD_ERR_LIMIT_6"/>
                               <setting name="u16WdRfrLimit" value="SBC_FS26_FS_WD_RFR_LIMIT_1"/>
                               <setting name="u16WdFs" value="SBC_FS26_FS_WD_FS_REACTION_RSTB_FS0B"/>
                            </struct>
-                           <struct name="safeInputsReg" quick_selection="Default">
+                           <struct name="safeInputsReg">
                               <setting name="Name" value="safeInputsReg"/>
-                              <setting name="u16FccuCfg" value="SBC_FS26_FS_FCCU_CFG_NO"/>
+                              <setting name="u16FccuCfg" value="SBC_FS26_FS_FCCU_CFG_PAIR"/>
                               <setting name="u16Fccu12FltPol" value="SBC_FS26_FS_FCCU12_FLT_POL_0_1"/>
                               <setting name="u16Fccu1FltPol" value="SBC_FS26_FS_FCCU1_FLT_POL_LOW"/>
                               <setting name="u16Fccu2FltPol" value="SBC_FS26_FS_FCCU2_FLT_POL_LOW"/>
@@ -9763,9 +9919,9 @@
                               <setting name="u16ClkMonDis" value="SBC_FS26_FS_CLK_MON_DIS_ACTIVE"/>
                               <setting name="u16Dis8s" value="SBC_FS26_FS_DIS8S_ENABLED"/>
                            </struct>
-                           <struct name="wdwDurationReg" quick_selection="Default">
+                           <struct name="wdwDurationReg">
                               <setting name="Name" value="wdwDurationReg"/>
-                              <setting name="u16WdwPeriod" value="SBC_FS26_FS_WDW_PERIOD_3MS"/>
+                              <setting name="u16WdwPeriod" value="SBC_FS26_FS_WDW_PERIOD_12MS"/>
                               <setting name="u16WdwDc" value="SBC_FS26_FS_WDW_DC_62C_37O"/>
                               <setting name="u16WdwRecovery" value="SBC_FS26_FS_WDW_RECOVERY_64MS"/>
                            </struct>

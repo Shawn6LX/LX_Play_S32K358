@@ -29,7 +29,7 @@ extern "C"{
 ==================================================================================================*/
 #include <string.h>
 #include "sbc.h"
-#include "CDD_Sbc_fs26_Regs.h"
+#include "Mcu.h"
 /*==================================================================================================
 *                      LOCAL TYPEDEFS(STRUCTURES, UNIONS, ENUMS) OR MACROS
 ==================================================================================================*/
@@ -73,15 +73,53 @@ static uint32 Sbc_u32TsdPeriodTicks;
 *                            LOCAL FUNCTION DECLARATIONS
 ==================================================================================================*/
 static uint32 Sbc_TicksFromMs(uint32 u32Ms);
+static Sbc_ResetCauseType Sbc_MapResetReason(void);
 static uint32 Sbc_ElapsedTicks(void);
 static boolean Sbc_IsDue(uint32 *pRemainTicks, uint32 u32DeltaTicks, uint32 u32PeriodTicks);
 static void Sbc_MonitorFs0b(void);
 static void Sbc_MonitorFaultCounter(void);
 static void Sbc_MonitorTemperature(void);
 static void Sbc_DeferredPathChecks(void);
+#ifdef SBC_FS26_ASYNC_TRANSMIT
+static Std_ReturnType Sbc_WaitAsyncDone(void);
+#endif
 /*==================================================================================================
 *                                         LOCAL FUNCTIONS
 ==================================================================================================*/
+/*!
+ * @brief       Map the MCU reset reason to the module type. SSR-SbcMon-001.
+ * @details     Only MCU_F_EXR_RESET (external reset, the RSTB pin) counts as "the
+ *              SBC reset the MCU". A debugger reset must not be reported as RSTB.
+ *
+ * @param[in]   eReason: Mcu_GetResetReason() value.
+ * @param[out]  void
+ *
+ * @return      Module reset cause.
+ */
+static Sbc_ResetCauseType Sbc_MapResetReason(void)
+{
+    Sbc_ResetCauseType eCause;
+    Mcu_ResetType eReason;
+
+    eReason = Mcu_GetResetReason();
+    switch (eReason)
+    {
+        case MCU_F_EXR_RESET:           eCause = SBC_RESET_PIN_RSTB; break;
+        case MCU_JTAG_RST_RESET:
+        case MCU_DEBUG_FUNC_RESET:
+        case MCU_DEBUG_DEST_RESET:      eCause = SBC_RESET_DEBUG;    break;
+        case MCU_SW_FUNC_RESET:
+        case MCU_SW_DEST_RESET:         eCause = SBC_RESET_SOFTWARE; break;
+        case MCU_POWER_ON_RESET:        eCause = SBC_RESET_POWER_ON; break;
+        case MCU_MULTIPLE_RESET_REASON: eCause = SBC_RESET_MULTIPLE; break;
+        case MCU_NO_RESET_REASON:
+        case MCU_RESET_UNDEFINED:       eCause = SBC_RESET_UNKNOWN;  break;
+        default:                        eCause = SBC_RESET_OTHER;    break;
+    }
+
+    return eCause;
+}
+
 /*!
  * @brief       Convert a millisecond value into system counter ticks.
  *
@@ -282,15 +320,20 @@ static void Sbc_DeferredPathChecks(void)
  *
  * @return      E_OK when the driver is ready, E_NOT_OK otherwise.
  */
-Std_ReturnType Sbc_Init(const Sbc_fs26_ConfigType *pConfig)
+void Sbc_Init(void)
 {
-    Std_ReturnType eResult;
     uint16 u16Value = 0U;
+#if (STD_ON == SBC_INIT_DEVICE)
+    Std_ReturnType eResult = (Std_ReturnType)E_NOT_OK;
+#endif
 
     (void)memset(&Sbc_xInfo, 0, sizeof(Sbc_xInfo));
     Sbc_xInfo.eInitResult = E_NOT_OK;
     Sbc_xInfo.eInitDeviceResult = E_NOT_OK;
     Sbc_xInfo.eDevState = FS_STATES_INVALID;
+
+    /* SSR-SbcMon-001: the MCU reset source, sampled before any FS26 flag is used. */
+    Sbc_xInfo.eResetCause = Sbc_MapResetReason();
 
     /* Supervision time base, the watchdog is serviced on the first cycle. */
     Sbc_u32WdgPeriodTicks   = Sbc_TicksFromMs(SBC_WDG_REFRESH_MS);
@@ -304,12 +347,15 @@ Std_ReturnType Sbc_Init(const Sbc_fs26_ConfigType *pConfig)
     Sbc_u32LastTick         = OsIf_GetCounter((OsIf_CounterType)OSIF_COUNTER_SYSTEM);
 
     /* Driver configuration, precompile or post-build. */
-    eResult = Sbc_fs26_Init(pConfig);
-    Sbc_xInfo.eInitResult = eResult;
+#if (STD_ON == SBC_FS26_PRECOMPILE_SUPPORT)
+    Sbc_xInfo.eInitResult = Sbc_fs26_Init(NULL_PTR);
+#else
+    Sbc_xInfo.eInitResult = Sbc_fs26_Init(&Sbc_fs26_xConfig);
+#endif
 
-    if ((Std_ReturnType)E_OK != eResult)
+    if ((Std_ReturnType)E_OK != Sbc_xInfo.eInitResult)
     {
-        return eResult;
+        return;
     }
 
     Sbc_bInitialized = TRUE;
@@ -325,11 +371,13 @@ Std_ReturnType Sbc_Init(const Sbc_fs26_ConfigType *pConfig)
         Sbc_xInfo.u16ProgId = u16Value;
     }
 
-    /* SSR-SbcMon-001: the SBC latches the reset it generated. */
+    /* FS26 RSTB_EVENT, a latched event: it is set at every FS26 power-up and is
+     * not cleared by an MCU reset. It is not the reset cause, see eResetCause. */
     if (E_OK == Sbc_ReadReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16Value))
     {
         Sbc_xInfo.u16SafeIos1 = u16Value;
-        Sbc_xInfo.bResetByRstb = (0U != (u16Value & SBC_FS26_FS_RSTB_EVENT_MASK));
+        Sbc_xInfo.bRSTBEvent = (0U != (u16Value & SBC_FS26_FS_RSTB_EVENT_MASK));
+        Sbc_xInfo.bExtRSTB = (0U != (u16Value & SBC_FS26_FS_EXT_RSTB_MASK));
     }
 
     /* SSR-SbcMon-003/014: initial fail-safe flags. */
@@ -338,6 +386,10 @@ Std_ReturnType Sbc_Init(const Sbc_fs26_ConfigType *pConfig)
         Sbc_xInfo.u16GrlFlags = u16Value;
         Sbc_xInfo.bRailAlarm = (0U != (u16Value & SBC_GRL_RAIL_MASK));
     }
+
+    /* The reset events are latched and were sampled above and from the MCU RGM.
+     * Clear them now, so RSTB_EVENT at the next boot means a new event. */
+    (void)Sbc_ClearResetFlags();
 
     /* SSR-SbcMon-005/006/007: FCCU configuration is written by InitDevice from
      * the CDD configuration, here the applied value is captured as evidence. */
@@ -367,8 +419,6 @@ Std_ReturnType Sbc_Init(const Sbc_fs26_ConfigType *pConfig)
     /* SSR-SbcMon-018: analog self-test of the supervised rails. */
     (void)Sbc_fs26_PerformAbist2Check(SBC_FS26_MOR_VCORE);
 #endif
-
-    return (Std_ReturnType)E_OK;
 }
 
 /*!
@@ -511,6 +561,7 @@ Std_ReturnType Sbc_CloseInitFs(void)
         return (Std_ReturnType)E_NOT_OK;
     }
 
+    Sbc_xInfo.bInitDeviceRequested = TRUE;
     eResult = Sbc_fs26_InitDevice();
     Sbc_xInfo.eInitDeviceResult = eResult;
     Sbc_xInfo.eDevState = Sbc_fs26_GetDeviceState();
@@ -552,6 +603,41 @@ Std_ReturnType Sbc_DisableWatchdog(void)
     return eResult;
 }
 
+#ifdef SBC_FS26_ASYNC_TRANSMIT
+/*!
+ * @brief       Wait until the async SPI transfer completes or fails.
+ * @details     In async builds Sbc_fs26_ReadRegister only queues the frame;
+ *              the queued frame is filled later by Sbc_fs26_SpiNotification().
+ *              Poll the CDD async status here, mirroring the CDD internal
+ *              WaitTransmissionDone timeout policy.
+ *
+ * @return      E_OK when the transfer finished, E_NOT_OK on failure/timeout.
+ */
+static Std_ReturnType Sbc_WaitAsyncDone(void)
+{
+    Sbc_fs26_SpiAsyncStatusType eStatus;
+    uint32 u32Timeout;
+    uint32 u32RefTicks;
+    uint32 u32ElapsedTicks = 0U;
+
+    u32Timeout = OsIf_MicrosToTicks(SBC_FS26_ASYNC_TIMEOUT_U32, (OsIf_CounterType)OSIF_COUNTER_SYSTEM);
+    u32RefTicks = OsIf_GetCounter((OsIf_CounterType)OSIF_COUNTER_SYSTEM);
+    /* Wait until transmission finished. */
+    do
+    {
+        eStatus = Sbc_fs26_GetAsyncTransmissionStatus();
+        if (SBC_FS26_TRANS_FAILED == eStatus)
+        {
+            /* Fail state catches */
+            break;
+        }
+        u32ElapsedTicks += OsIf_GetElapsed(&u32RefTicks, (OsIf_CounterType)OSIF_COUNTER_SYSTEM);
+    } while ((u32ElapsedTicks <= u32Timeout) && (SBC_FS26_TRANS_ON_GOING == eStatus));
+
+    return (SBC_FS26_TRANS_DONE == eStatus) ? (Std_ReturnType)E_OK : (Std_ReturnType)E_NOT_OK;
+}
+#endif
+
 /*!
  * @brief       Read one register through the RTD driver.
  *
@@ -572,6 +658,14 @@ Std_ReturnType Sbc_ReadReg(boolean bIsFailSafe, uint8 u8Addr, uint16 *pData)
     }
 
     eResult = Sbc_fs26_ReadRegister(bIsFailSafe, u8Addr, &xFrame);
+#ifdef SBC_FS26_ASYNC_TRANSMIT
+    /* Async: the queued frame is filled by the SPI completion callback, so
+     * wait for DONE/FAILED before copying the register value. */
+    if ((Std_ReturnType)E_OK == eResult)
+    {
+        eResult = Sbc_WaitAsyncDone();
+    }
+#endif
 
     if ((Std_ReturnType)E_OK == eResult)
     {
@@ -802,6 +896,74 @@ const char *Sbc_StateName(Sbc_fs26_DeviceState eState)
         case FS_STATES_FS0B_ASSERT:  pcName = "FS0B_ASSERT";  break;
         case FS_STATES_NORMAL_FS:    pcName = "NORMAL_FS";    break;
         default:                     pcName = "INVALID";      break;
+    }
+
+    return pcName;
+}
+
+/*!
+ * @brief       Reset cause of the MCU. SSR-SbcMon-001.
+ *
+ * @param[in]   void
+ * @param[out]  pCause: reset cause.
+ *
+ * @return      E_OK on success, E_NOT_OK otherwise.
+ */
+Std_ReturnType Sbc_GetResetCause(Sbc_ResetCauseType *pCause)
+{
+    if (NULL_PTR == pCause)
+    {
+        return (Std_ReturnType)E_NOT_OK;
+    }
+
+    *pCause = Sbc_xInfo.eResetCause;
+
+    return (Std_ReturnType)E_OK;
+}
+
+/*!
+ * @brief       Clear the latched FS26 reset event flags. SSR-SbcMon-001.
+ * @details     FS_SAFE_IOS_1 is clear-on-write: writing '1' clears RSTB_EVENT
+ *              and EXT_RSTB. Every command bit is written as 0, so the request
+ *              bits (RSTB_REQ, FS0B_REQ, FS1B_REQ, GOTO_INIT) stay inactive.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      E_OK on success, E_NOT_OK otherwise.
+ */
+Std_ReturnType Sbc_ClearResetFlags(void)
+{
+    if (FALSE == Sbc_bInitialized)
+    {
+        return (Std_ReturnType)E_NOT_OK;
+    }
+
+    return Sbc_WriteReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR,
+                        (uint16)(SBC_FS26_FS_RSTB_EVENT_MASK | SBC_FS26_FS_EXT_RSTB_MASK));
+}
+
+/*!
+ * @brief       Text of a reset cause.
+ *
+ * @param[in]   eCause: reset cause.
+ * @param[out]  void
+ *
+ * @return      Read only string.
+ */
+const char *Sbc_ResetCauseName(Sbc_ResetCauseType eCause)
+{
+    const char *pcName;
+
+    switch (eCause)
+    {
+        case SBC_RESET_PIN_RSTB: pcName = "RSTB pin (FS26)"; break;
+        case SBC_RESET_DEBUG:    pcName = "debug";           break;
+        case SBC_RESET_SOFTWARE: pcName = "software";        break;
+        case SBC_RESET_POWER_ON: pcName = "power-on";        break;
+        case SBC_RESET_MULTIPLE: pcName = "multiple";        break;
+        case SBC_RESET_OTHER:    pcName = "other";           break;
+        default:                 pcName = "unknown";         break;
     }
 
     return pcName;

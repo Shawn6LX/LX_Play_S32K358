@@ -233,6 +233,28 @@ extern "C"{
 *
 */
 #define DioConf_DioChannel_LED0_BLUE  ((uint16)0x00dfU)
+/* ---------- EL ---------- */
+
+/**
+* @brief          Symbolic name for the port EL.
+*/
+#define DioConf_DioPort_EL  ((uint8)0x08U)
+/**
+* @brief          Symbolic name for the channel FS26_FCCU1.
+*
+*/
+#define DioConf_DioChannel_FS26_FCCU1  ((uint16)0x008fU)
+/* ---------- EH ---------- */
+
+/**
+* @brief          Symbolic name for the port EH.
+*/
+#define DioConf_DioPort_EH  ((uint8)0x09U)
+/**
+* @brief          Symbolic name for the channel FS26_FCCU2.
+*
+*/
+#define DioConf_DioChannel_FS26_FCCU2  ((uint16)0x0090U)
 
 /*=================================================================================================
 *                                             ENUMS

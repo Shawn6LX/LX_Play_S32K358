@@ -60,7 +60,7 @@ const Cli_CmdType Cli_CmdTable[] =
     { "led",    "led <red|green|blue> <on|off|toggle>",     Cli_Cmd_Led    },
     { "uptime", "show up time and free RTOS heap",          Cli_Cmd_Uptime },
 #if (STD_ON == SBC_CLI_ENABLE)
-    { "sbc",    "sbc <info|status|flags|wd|fault|rd|help>", Sbc_Cli_Cmd    },
+    { "sbc",    "sbc <info|status|flags|wd|fault|reset|rd|help>", Sbc_Cli_Cmd },
 #endif
     { "reboot", "reset the MCU",                            Cli_Cmd_Reboot },
     { NULL_PTR, NULL_PTR,                                   NULL_PTR       }

@@ -39,19 +39,6 @@ boolean Sysctrl_Is_SW2_Triggered(void);
 void Sysctrl_DelayMs(uint32 delayMs);
 void Sysctrl_Init(void);
 
-/*!
- * @brief       Result of the SBC initialization done in Sysctrl_Init.
- * @details     E_OK when Sbc_fs26_Init (and the optional Sbc_fs26_InitDevice)
- *              succeeded, E_NOT_OK otherwise. The detailed supervision snapshot
- *              is available from Sbc_GetInfo().
- *
- * @param[in]   void
- * @param[out]  void
- *
- * @return      Std_ReturnType.
- */
-Std_ReturnType Sysctrl_GetSbcInitResult(void);
-
 #ifdef __cplusplus
 }
 #endif

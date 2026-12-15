@@ -56,6 +56,7 @@ static boolean Sbc_Cli_ParseU32(const char *pcStr, uint32 *pValue);
 static boolean Sbc_Cli_ParseMap(const char *pcStr, boolean *pbIsFailSafe);
 static const char *Sbc_Cli_ResultName(Std_ReturnType eResult);
 static void    Sbc_Cli_ShowInfo(void);
+static void    Sbc_Cli_ShowReset(void);
 static void    Sbc_Cli_ShowStatus(void);
 static void    Sbc_Cli_ShowFlags(void);
 static void    Sbc_Cli_Watchdog(const char *pcArg);
@@ -96,6 +97,7 @@ static void Sbc_Cli_Help(void)
     (void)CLI_Printf("  sbc flags         - fail-safe flags and SPI status\r\n");
     (void)CLI_Printf("  sbc wd <refresh|off|init> - watchdog control\r\n");
     (void)CLI_Printf("  sbc fault         - fault error counter\r\n");
+    (void)CLI_Printf("  sbc reset [clear] - MCU reset cause, FS26 reset flags\r\n");
     (void)CLI_Printf("  sbc release       - release FS0B (FsxbRelease)\r\n");
     (void)CLI_Printf("  sbc path <rstb|fs0b> force - safety path self-check\r\n");
     (void)CLI_Printf("  sbc rd <m|fs> <addr>       - register read\r\n");
@@ -240,7 +242,14 @@ static void Sbc_Cli_ShowInfo(void)
     (void)Sbc_GetInfo(&Sbc_Cli_xInfo);
 
     (void)CLI_Printf("Init driver : %s\r\n", Sbc_Cli_ResultName(Sbc_Cli_xInfo.eInitResult));
-    (void)CLI_Printf("Init device : %s\r\n", Sbc_Cli_ResultName(Sbc_Cli_xInfo.eInitDeviceResult));
+    if (TRUE == Sbc_Cli_xInfo.bInitDeviceRequested)
+    {
+        (void)CLI_Printf("Init device : %s\r\n", Sbc_Cli_ResultName(Sbc_Cli_xInfo.eInitDeviceResult));
+    }
+    else
+    {
+        (void)CLI_Printf("Init device : skipped\r\n");
+    }
     (void)CLI_Printf("State       : %s\r\n", Sbc_StateName(Sbc_Cli_xInfo.eDevState));
     (void)CLI_Printf("DEV_ID      : 0x%02X (expected 0x%02X)\r\n",
                      (unsigned)(Sbc_Cli_xInfo.u16DeviceId & SBC_FS26_M_DEV_ID_MASK),
@@ -249,11 +258,64 @@ static void Sbc_Cli_ShowInfo(void)
                      (unsigned)((Sbc_Cli_xInfo.u16DeviceId & SBC_FS26_M_FAM_ID_MASK) >> SBC_FS26_M_FAM_ID_SHIFT));
     (void)CLI_Printf("PROG_ID     : 0x%04X\r\n", (unsigned)Sbc_Cli_xInfo.u16ProgId);
     (void)CLI_Printf("Watchdog    : %s\r\n", (TRUE == Sbc_Cli_xInfo.bWatchdogEnabled) ? "running" : "not started");
-    (void)CLI_Printf("Reset by RSTB: %s\r\n", (TRUE == Sbc_Cli_xInfo.bResetByRstb) ? "yes" : "no");
+    (void)CLI_Printf("MCU reset   : %s\r\n", Sbc_ResetCauseName(Sbc_Cli_xInfo.eResetCause));
+    (void)CLI_Printf("RSTB_EVT    : %s (latched, not the reset cause)\r\n",
+                     (TRUE == Sbc_Cli_xInfo.bRSTBEvent) ? "yes" : "no");
     (void)CLI_Printf("Debug mode  : %s\r\n", (TRUE == Sbc_Cli_xInfo.bDebugMode) ? "yes" : "no");
     (void)CLI_Printf("SAFE_INPUTS : 0x%04X\r\n", (unsigned)Sbc_Cli_xInfo.u16SafeInputs);
     (void)CLI_Printf("FCCU_CFG    : 0x%1X\r\n",
                      (unsigned)((Sbc_Cli_xInfo.u16SafeInputs & SBC_FS26_FS_FCCU_CFG_MASK) >> SBC_FS26_FS_FCCU_CFG_SHIFT));
+}
+
+/*!
+ * @brief       Show the reset cause: MCU RGM + FS26 latched flags. SSR-SbcMon-001.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_Cli_ShowReset(void)
+{
+    uint16 u16Flags = 0U;
+    uint8 u8Counter = 0U;
+
+    (void)Sbc_GetInfo(&Sbc_Cli_xInfo);
+
+    (void)CLI_Printf("MCU reset   : %s\r\n", Sbc_ResetCauseName(Sbc_Cli_xInfo.eResetCause));
+    (void)CLI_Printf("Reset raw   : 0x%08lX\r\n", (unsigned long)Mcu_GetResetRawValue());
+    (void)CLI_Printf("FS RSTB_EVT : %u \r\n", (uint8)Sbc_Cli_xInfo.bRSTBEvent);
+    (void)CLI_Printf("FS EXT_RSTB : %u\r\n", (uint8)Sbc_Cli_xInfo.bExtRSTB);
+
+    if (E_OK == Sbc_ReadReg(TRUE, SBC_FS26_FS_GRL_FLAGS_ADDR, &u16Flags))
+    {
+        (void)CLI_Printf("GRL flags   : 0x%04X (BIST %u OVUV %u IO %u WD %u COM %u)\r\n",
+                         (unsigned)u16Flags,
+                         (unsigned)((u16Flags & SBC_FS26_FS_FS_BIST_G_MASK) >> SBC_FS26_FS_FS_BIST_G_SHIFT),
+                         (unsigned)((u16Flags & SBC_FS26_FS_FS_REG_OVUV_G_MASK) >> SBC_FS26_FS_FS_REG_OVUV_G_SHIFT),
+                         (unsigned)((u16Flags & SBC_FS26_FS_FS_IO_G_MASK) >> SBC_FS26_FS_FS_IO_G_SHIFT),
+                         (unsigned)((u16Flags & SBC_FS26_FS_FS_WD_G_MASK) >> SBC_FS26_FS_FS_WD_G_SHIFT),
+                         (unsigned)((u16Flags & SBC_FS26_FS_FS_COM_G_MASK) >> SBC_FS26_FS_FS_COM_G_SHIFT));
+    }
+
+    if (E_OK == Sbc_GetFaultCounter(&u8Counter))
+    {
+        (void)CLI_Printf("Fault count : %u (limit %u)\r\n",
+                         (unsigned)u8Counter,
+                         (unsigned)SBC_FAULT_COUNTER_LIMIT);
+    }
+
+    if (SBC_RESET_PIN_RSTB == Sbc_Cli_xInfo.eResetCause)
+    {
+        (void)CLI_Printf("=> MCU was reset by the RSTB pin (FS26)\r\n");
+    }
+    else
+    {
+        (void)CLI_Printf("=> NOT an RSTB reset (cause: %s)\r\n",
+                         Sbc_ResetCauseName(Sbc_Cli_xInfo.eResetCause));
+    }
+
+    (void)CLI_Printf("(sampled at boot, cleared after; 'sbc reset clear' now)\r\n");
 }
 
 /*!
@@ -798,6 +860,20 @@ void Sbc_Cli_Cmd(const char *argStr)
     else if (true == Cli_IsPrefix("fault", acSub))
     {
         Sbc_Cli_Fault();
+    }
+    else if (true == Cli_IsPrefix("reset", acSub))
+    {
+        char acArg[CLI_ARG_MAX];
+
+        if ((true == Cli_ArgGet(acRest, 0U, acArg, (uint16)CLI_ARG_MAX)) &&
+            (true == Cli_IsEqual("clear", acArg)))
+        {
+            (void)CLI_Printf("ClearReset  : %s\r\n", Sbc_Cli_ResultName(Sbc_ClearResetFlags()));
+        }
+        else
+        {
+            Sbc_Cli_ShowReset();
+        }
     }
     else if (true == Cli_IsPrefix("release", acSub))
     {
