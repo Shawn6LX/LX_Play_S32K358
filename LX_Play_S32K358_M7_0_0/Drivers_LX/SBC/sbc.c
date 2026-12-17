@@ -29,72 +29,52 @@ extern "C"{
 ==================================================================================================*/
 #include <string.h>
 #include "sbc.h"
+#include "CDD_Sbc_fs26_Regs.h"
 #include "Mcu.h"
+#include "OsIf.h"
+#include "FreeRTOS.h"
+#include "task.h"
+#include "ostask.h"
 /*==================================================================================================
 *                      LOCAL TYPEDEFS(STRUCTURES, UNIONS, ENUMS) OR MACROS
 ==================================================================================================*/
-/**
-* @brief   Any thermal event reported by M_TSD_FLG, used by SSR-SbcMon-020.
-*/
-#define SBC_TSD_ANY_MASK        ((uint16)(SBC_FS26_M_LDO1TSD_I_MASK | SBC_FS26_M_LDO2TSD_I_MASK | \
-                                          SBC_FS26_M_CORETSD_I_MASK | SBC_FS26_M_TRK1TSD_I_MASK | \
-                                          SBC_FS26_M_TRK2TSD_I_MASK  | SBC_FS26_M_VPRETSD_I_MASK | \
-                                          SBC_FS26_M_GPIO1TSD_I_MASK | SBC_FS26_M_TWARN_I_MASK))
-
-/**
-* @brief   Any SPI error reported by M_COM_FLG, used by SSR-SbcMon-019.
-*/
-#define SBC_COM_ERR_MASK        ((uint16)(SBC_FS26_M_MSPI_REQ_I_MASK | \
-                                          SBC_FS26_M_MSPI_CLK_I_MASK | \
-                                          SBC_FS26_M_MSPI_CRC_I_MASK))
-
-/**
-* @brief   Voltage monitoring group of FS_GRL_FLAGS, used by SSR-SbcMon-014.
-*/
-#define SBC_GRL_RAIL_MASK       ((uint16)SBC_FS26_FS_FS_REG_OVUV_G_MASK)
+#define SBC_RSTB_CHECK_PENDING    (0x1234U)  /* M_MEMORY0, retained across MCU reset */
+#define SBC_RSTB_CHECK_FAILED     (0x4321U)
+#define SBC_FS0B_DIAG_WAIT_US     (1000U)    /* FS26 tFS0B_SHORT max. 800 us */
+#define SBC_RSTB_DIAG_WAIT_US     (1000U)    /* FS26 tRSTB_SHORT max. 800 us */
 /*==================================================================================================
 *                                 LOCAL CONSTANTS OR VARIABLES
 ==================================================================================================*/
 /* Module state and last snapshot. */
 static boolean      Sbc_bInitialized = FALSE;
 static Sbc_InfoType Sbc_xInfo;
+static const Sbc_fs26_ConfigType * const Sbc_pRtdConfig = &Sbc_fs26_xConfigPredefined;
 
-/* Supervision time base, all counters are wrap safe tick deltas. */
-static uint32 Sbc_u32LastTick;
-static uint32 Sbc_u32WdgRemain;
+#ifdef SBC_FS26_ASYNC_TRANSMIT
+/* RTD can still complete a timed-out read through its SPI callback. */
+static Sbc_fs26_RxFrameType Sbc_xAsyncReadFrame;
+#endif
+
+/* The RTOS tick spans SysTick reloads. OsIf is used for short SPI waits. */
+static TickType_t Sbc_xLastTick;
+static TickType_t Sbc_xLastWdgAttempt;
 static uint32 Sbc_u32Fs0bRemain;
-static uint32 Sbc_u32FaultRemain;
+static uint32 Sbc_u32SafetyRemain;
 static uint32 Sbc_u32TsdRemain;
 static uint32 Sbc_u32WdgPeriodTicks;
 static uint32 Sbc_u32Fs0bPeriodTicks;
-static uint32 Sbc_u32FaultPeriodTicks;
+static uint32 Sbc_u32SafetyPeriodTicks;
 static uint32 Sbc_u32TsdPeriodTicks;
-/*==================================================================================================
-*                            LOCAL FUNCTION DECLARATIONS
-==================================================================================================*/
-static uint32 Sbc_TicksFromMs(uint32 u32Ms);
-static Sbc_ResetCauseType Sbc_MapResetReason(void);
-static uint32 Sbc_ElapsedTicks(void);
-static boolean Sbc_IsDue(uint32 *pRemainTicks, uint32 u32DeltaTicks, uint32 u32PeriodTicks);
-static void Sbc_MonitorFs0b(void);
-static void Sbc_MonitorFaultCounter(void);
-static void Sbc_MonitorTemperature(void);
-static void Sbc_DeferredPathChecks(void);
-#ifdef SBC_FS26_ASYNC_TRANSMIT
-static Std_ReturnType Sbc_WaitAsyncDone(void);
-#endif
 /*==================================================================================================
 *                                         LOCAL FUNCTIONS
 ==================================================================================================*/
 /*!
- * @brief       Map the MCU reset reason to the module type. SSR-SbcMon-001.
- * @details     Only MCU_F_EXR_RESET (external reset, the RSTB pin) counts as "the
- *              SBC reset the MCU". A debugger reset must not be reported as RSTB.
+ * @brief       Map the RTD MCU reset reason to the SBC module enum.
  *
- * @param[in]   eReason: Mcu_GetResetReason() value.
+ * @param[in]   void
  * @param[out]  void
  *
- * @return      Module reset cause.
+ * @return      Mapped MCU reset cause.
  */
 static Sbc_ResetCauseType Sbc_MapResetReason(void)
 {
@@ -121,45 +101,109 @@ static Sbc_ResetCauseType Sbc_MapResetReason(void)
 }
 
 /*!
- * @brief       Convert a millisecond value into system counter ticks.
+ * @brief       Combine MCU reset evidence and the FS26 flags to attribute RSTB.
  *
- * @param[in]   u32Ms: time in ms.
+ * @param[in]   eCause: MCU reset cause.
+ * @param[in]   eReadResult: SPI read result for the startup snapshot.
+ * @param[in]   u16Ios: Startup FS_SAFE_IOS_1 value.
  * @param[out]  void
  *
- * @return      Time in ticks.
+ * @return      RSTB attribution based on the available evidence.
  */
-static uint32 Sbc_TicksFromMs(uint32 u32Ms)
+static Sbc_RstbAttributionType Sbc_AttributeReset(Sbc_ResetCauseType eCause,
+                                                Std_ReturnType eReadResult, uint16 u16Ios)
 {
-    return OsIf_MicrosToTicks(u32Ms * 1000U, (OsIf_CounterType)OSIF_COUNTER_SYSTEM);
+    if ((E_OK != eReadResult) || (SBC_RESET_UNKNOWN == eCause) ||
+        (SBC_RESET_MULTIPLE == eCause))
+    {
+        return SBC_RSTB_UNDETERMINED;
+    }
+
+    if ((SBC_RESET_PIN_RSTB != eCause) ||
+        (0U == (u16Ios & SBC_FS26_FS_RSTB_EVENT_MASK)) ||
+        (0U != (u16Ios & SBC_FS26_FS_EXT_RSTB_MASK)))
+    {
+        return SBC_RSTB_NOT_ATTRIBUTED;
+    }
+
+    return (0U == (u16Ios & SBC_FS26_FS_RSTB_DIAG_MASK)) ?
+           SBC_RSTB_ATTRIBUTED : SBC_RSTB_UNDETERMINED;
 }
 
 /*!
- * @brief       Ticks elapsed since the previous call.
+ * @brief       Decode the RTD watchdog window and determine whether the task can service it.
  *
  * @param[in]   void
  * @param[out]  void
  *
- * @return      Elapsed ticks, wrap safe.
+ * @return      void
  */
-static uint32 Sbc_ElapsedTicks(void)
+static void Sbc_LoadWatchdogTiming(void)
 {
-    uint32 u32Now = OsIf_GetCounter((OsIf_CounterType)OSIF_COUNTER_SYSTEM);
-    uint32 u32Delta = u32Now - Sbc_u32LastTick;
+#if (STD_OFF == SBC_FS26_EXTERNAL_WDG_USED)
+#if (STD_OFF == SBC_FS26_EXTERNAL_WDG_USED)
+    /* FS_WDW_DURATION encodes period and closed-window fraction by table index. */
+    static const uint16 au16PeriodMs[] =
+    {
+        0U, 1U, 2U, 3U, 4U, 6U, 8U, 12U, 16U, 24U, 32U, 64U, 128U, 256U, 512U, 1024U
+    };
+    static const uint8 au8ClosedSixteenths[] = {5U, 6U, 8U, 10U, 11U, 12U, 13U};
+    const Sbc_fs26_WdwDurationRegType *pWindow = &Sbc_pRtdConfig->pInitConfig->xWdwDurationReg;
+    uint16 u16PeriodIndex = (pWindow->u16WdwPeriod & SBC_FS26_FS_WDW_PERIOD_MASK) >>
+                            SBC_FS26_FS_WDW_PERIOD_SHIFT;
+    uint16 u16DutyIndex = (pWindow->u16WdwDc & SBC_FS26_FS_WDW_DC_MASK) >>
+                          SBC_FS26_FS_WDW_DC_SHIFT;
+    uint32 u32OpenStartUs;
+    uint32 u32PeriodUs;
 
-    Sbc_u32LastTick = u32Now;
+    Sbc_xInfo.u16WdgWindowMs = au16PeriodMs[u16PeriodIndex];
+    if ((0U == Sbc_xInfo.u16WdgWindowMs) ||
+        (u16DutyIndex >= (sizeof(au8ClosedSixteenths) / sizeof(au8ClosedSixteenths[0]))))
+    {
+        return;
+    }
 
-    return u32Delta;
+    u32PeriodUs = (uint32)Sbc_xInfo.u16WdgWindowMs * 1000U;
+    u32OpenStartUs = (u32PeriodUs * au8ClosedSixteenths[u16DutyIndex]) / 16U;
+    /* With a finite window the RTD calls this hook to synchronize INIT_FS closure. */
+    Sbc_xInfo.bWatchdogServiceable = (STD_ON == SBC_FS26_CLOSE_INITFS_ENABLED) &&
+                                    (STD_OFF == SBC_FS26_DISABLE_WDG_TIMER) &&
+                                    (STD_OFF == SBC_FS26_EXTERNAL_WDG_USED) &&
+                                    (NULL_PTR != Sbc_pRtdConfig->pfWdgNotification) &&
+                                    ((u32PeriodUs - u32OpenStartUs) >
+                                     (2U * (uint32)MTASK_DELAY_10_MS * 1000U));
+    Sbc_u32WdgPeriodTicks = pdMS_TO_TICKS((u32OpenStartUs + u32PeriodUs) / 2000U);
+#endif
+#endif
 }
 
 /*!
- * @brief       Single shot timer helper.
+ * @brief       Return the RTOS ticks elapsed since the last supervision cycle.
  *
- * @param[in]   pRemainTicks: remaining ticks, reloaded when the timer expires.
- * @param[in]   u32DeltaTicks: ticks elapsed since the previous call.
- * @param[in]   u32PeriodTicks: period in ticks.
+ * @param[in]   void
  * @param[out]  void
  *
- * @return      TRUE when the period elapsed.
+ * @return      Elapsed RTOS ticks.
+ */
+static uint32 Sbc_ElapsedTicks(void)
+{
+    TickType_t xNow = xTaskGetTickCount();
+    TickType_t xDelta = (TickType_t)(xNow - Sbc_xLastTick);
+
+    Sbc_xLastTick = xNow;
+
+    return (uint32)xDelta;
+}
+
+/*!
+ * @brief       Advance a periodic timer while preserving its original phase.
+ *
+ * @param[in]   pRemainTicks: Ticks remaining before the next scheduled run.
+ * @param[in]   u32DeltaTicks: Elapsed ticks since the last call.
+ * @param[in]   u32PeriodTicks: Timer period in ticks.
+ * @param[out]  pRemainTicks: Updated ticks remaining.
+ *
+ * @return      TRUE when the timer is due, FALSE otherwise.
  */
 static boolean Sbc_IsDue(uint32 *pRemainTicks, uint32 u32DeltaTicks, uint32 u32PeriodTicks)
 {
@@ -171,7 +215,7 @@ static boolean Sbc_IsDue(uint32 *pRemainTicks, uint32 u32DeltaTicks, uint32 u32P
     }
     else
     {
-        *pRemainTicks = u32PeriodTicks;
+        *pRemainTicks = u32PeriodTicks - ((u32DeltaTicks - *pRemainTicks) % u32PeriodTicks);
         bDue = TRUE;
     }
 
@@ -179,9 +223,29 @@ static boolean Sbc_IsDue(uint32 *pRemainTicks, uint32 u32DeltaTicks, uint32 u32P
 }
 
 /*!
- * @brief       FS0B supervision, SSR-SbcMon-002.
- * @details     FS0B_SNS is the pad sense, active low. When it is asserted the
- *              safety reason is read from FS_GRL_FLAGS.
+ * @brief       Read the safety flags and latch any rail fault for shutdown.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      E_OK on success, E_NOT_OK otherwise.
+ */
+static Std_ReturnType Sbc_ReadSafetyFlags(void)
+{
+    Std_ReturnType eResult = Sbc_ReadReg(TRUE, SBC_FS26_FS_GRL_FLAGS_ADDR, &Sbc_xInfo.u16GrlFlags);
+
+    if ((E_OK == eResult) && (0U != (Sbc_xInfo.u16GrlFlags & SBC_FS26_FS_FS_REG_OVUV_G_MASK)))
+    {
+        Sbc_xInfo.bRailAlarm = TRUE;
+        Sbc_xInfo.u8ShutdownRequests |= SBC_SHUTDOWN_RAIL;
+        eResult = Sbc_ReadReg(TRUE, SBC_FS26_FS_OVUV_REG_STATUS_ADDR, &Sbc_xInfo.u16OvuvStatus);
+    }
+
+    return eResult;
+}
+
+/*!
+ * @brief       Sample FS0B and capture the diagnostics when the pin is asserted.
  *
  * @param[in]   void
  * @param[out]  void
@@ -190,29 +254,30 @@ static boolean Sbc_IsDue(uint32 *pRemainTicks, uint32 u32DeltaTicks, uint32 u32P
  */
 static void Sbc_MonitorFs0b(void)
 {
-    uint16 u16Ios = 0U;
-    uint16 u16Flags = 0U;
+    Std_ReturnType eResult;
 
-    if (E_OK != Sbc_ReadReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16Ios))
+    if (E_OK != Sbc_ReadReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &Sbc_xInfo.u16SafeIos1))
     {
         return;
     }
 
-    Sbc_xInfo.u16SafeIos1 = u16Ios;
-
-    if (0U == (u16Ios & SBC_FS26_FS_FS0B_SNS_MASK))
+    Sbc_xInfo.bFs0bAsserted = (0U == (Sbc_xInfo.u16SafeIos1 & SBC_FS26_FS_FS0B_SNS_MASK));
+    if (TRUE == Sbc_xInfo.bFs0bAsserted)
     {
         Sbc_xInfo.u32Fs0bAssertCnt++;
-
-        if (E_OK == Sbc_ReadReg(TRUE, SBC_FS26_FS_GRL_FLAGS_ADDR, &u16Flags))
-        {
-            Sbc_xInfo.u16GrlFlags = u16Flags;
-        }
+        eResult = Sbc_ReadSafetyFlags();
+        Sbc_xInfo.u16Fs0bGrlFlags = Sbc_xInfo.u16GrlFlags;
+        Sbc_xInfo.u16Fs0bOvuvStatus =
+            (0U != (Sbc_xInfo.u16Fs0bGrlFlags & SBC_FS26_FS_FS_REG_OVUV_G_MASK)) ?
+            Sbc_xInfo.u16OvuvStatus : 0U;
+        eResult |= Sbc_ReadReg(TRUE, SBC_FS26_FS_DIAG_SAFETY1_ADDR, &Sbc_xInfo.u16Fs0bDiagSafety1);
+        eResult |= Sbc_ReadReg(TRUE, SBC_FS26_FS_DIAG_SAFETY2_ADDR, &Sbc_xInfo.u16Fs0bDiagSafety2);
+        Sbc_xInfo.bFs0bReasonValid = (E_OK == eResult);
     }
 }
 
 /*!
- * @brief       Fault error counter supervision, SSR-SbcMon-016.
+ * @brief       Read the fault counter and latch a shutdown request at its limit.
  *
  * @param[in]   void
  * @param[out]  void
@@ -228,19 +293,15 @@ static void Sbc_MonitorFaultCounter(void)
         return;
     }
 
-    Sbc_xInfo.u8FaultCounter = u8Counter;
-
-    if (u8Counter >= SBC_FAULT_COUNTER_LIMIT)
+    if (u8Counter >= Sbc_xInfo.u8FaultCounterLimit)
     {
         Sbc_xInfo.bFaultLimitReached = TRUE;
+        Sbc_xInfo.u8ShutdownRequests |= SBC_SHUTDOWN_FAULT_LIMIT;
     }
 }
 
 /*!
- * @brief       Thermal supervision, SSR-SbcMon-020.
- * @details     The die temperature itself is an analog channel (AMUX). The
- *              digital evidence available over SPI is the thermal warning and
- *              the per rail thermal shutdown flags.
+ * @brief       Count consecutive live die temperature warnings.
  *
  * @param[in]   void
  * @param[out]  void
@@ -249,22 +310,17 @@ static void Sbc_MonitorFaultCounter(void)
  */
 static void Sbc_MonitorTemperature(void)
 {
-    uint16 u16Tsd = 0U;
-
-    if (E_OK != Sbc_ReadReg(FALSE, SBC_FS26_M_TSD_FLG_ADDR, &u16Tsd))
+    if ((E_OK == Sbc_ReadReg(FALSE, SBC_FS26_M_STATUS_ADDR, &Sbc_xInfo.u16ThermalStatus)) &&
+        (0U != (Sbc_xInfo.u16ThermalStatus & SBC_FS26_M_TWARN_S_MASK)))
     {
-        return;
-    }
-
-    Sbc_xInfo.u16TsdFlg = u16Tsd;
-
-    if (0U != (u16Tsd & SBC_TSD_ANY_MASK))
-    {
-        Sbc_xInfo.u32TsdStreak++;
-
+        if (Sbc_xInfo.u32TsdStreak < SBC_TSD_LIMIT)
+        {
+            Sbc_xInfo.u32TsdStreak++;
+        }
         if (Sbc_xInfo.u32TsdStreak >= SBC_TSD_LIMIT)
         {
             Sbc_xInfo.bTsdAlarm = TRUE;
+            Sbc_xInfo.u8ShutdownRequests |= SBC_SHUTDOWN_TEMPERATURE;
         }
     }
     else
@@ -274,155 +330,351 @@ static void Sbc_MonitorTemperature(void)
 }
 
 /*!
- * @brief       Run the path self-checks once the device is operational.
- * @details     IM chapter 6.3.1: the RSTB path check is expected after the first
- *              INIT_FS was closed and the fault error counter decreased to zero.
+ * @brief       Read the FS26 state and detect whether debug mode is enabled.
  *
  * @param[in]   void
  * @param[out]  void
  *
  * @return      void
  */
-static void Sbc_DeferredPathChecks(void)
+static void Sbc_ReadDeviceStatus(void)
 {
-    if ((FALSE == Sbc_xInfo.bWatchdogEnabled) || (0U != Sbc_xInfo.u8FaultCounter))
+    uint16 u16States;
+
+    Sbc_xInfo.eDevState = FS_STATES_INVALID;
+    Sbc_xInfo.bDeviceStateValid = (E_OK == Sbc_ReadReg(TRUE, SBC_FS26_FS_STATES_ADDR, &u16States));
+    if (TRUE == Sbc_xInfo.bDeviceStateValid)
     {
+        Sbc_xInfo.bDebugMode = (SBC_FS26_FS_DBG_MODE_DEBUG == (u16States & SBC_FS26_FS_DBG_MODE_MASK));
+        Sbc_xInfo.eDevState = Sbc_fs26_GetDeviceState();
+        if (TRUE == Sbc_xInfo.bDebugMode)
+        {
+            Sbc_xInfo.u8ShutdownRequests |= SBC_SHUTDOWN_DEBUG_MODE;
+        }
+    }
+}
+
+/*!
+ * @brief       Verify FCCU configuration against RTD and read the pair and pin status.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_ReadFccuDiagnostics(void)
+{
+    const Sbc_fs26_SafeInputsRegType *pInputs = &Sbc_pRtdConfig->pInitConfig->xSafeInputsReg;
+    const uint16 u16Mask = SBC_FS26_FS_FCCU_CFG_MASK | SBC_FS26_FS_FCCU12_FLT_POL_MASK |
+                          SBC_FS26_FS_FCCU12_FS_REACTION_MASK;
+    uint16 u16Expected = pInputs->u16FccuCfg | pInputs->u16Fccu12FltPol | pInputs->u16Fccu12Fs;
+
+    Sbc_xInfo.bSafeInputsMatchRtd =
+        (E_OK == Sbc_ReadReg(TRUE, SBC_FS26_FS_I_SAFE_INPUTS_ADDR, &Sbc_xInfo.u16SafeInputs)) &&
+        (u16Expected == (Sbc_xInfo.u16SafeInputs & u16Mask));
+    Sbc_xInfo.bFccuDiagValid =
+        (E_OK == Sbc_ReadReg(TRUE, SBC_FS26_FS_DIAG_SAFETY2_ADDR, &Sbc_xInfo.u16DiagSafety2));
+    Sbc_xInfo.bFccuPairFault = Sbc_xInfo.bFccuDiagValid &&
+                              (0U != (Sbc_xInfo.u16DiagSafety2 & SBC_FS26_FS_FCCU12_MASK));
+    Sbc_xInfo.bFccu1High = Sbc_xInfo.bFccuDiagValid &&
+                           (0U != (Sbc_xInfo.u16DiagSafety2 & SBC_FS26_FS_FCCU1_RT_MASK));
+    Sbc_xInfo.bFccu2High = Sbc_xInfo.bFccuDiagValid &&
+                           (0U != (Sbc_xInfo.u16DiagSafety2 & SBC_FS26_FS_FCCU2_RT_MASK));
+}
+
+/*!
+ * @brief       Save the startup diagnostic registers and check the ABIST result.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_CaptureBootDiagnostics(void)
+{
+    Std_ReturnType eResult = Sbc_ReadSafetyFlags();
+
+    Sbc_xInfo.u16BootGrlFlags = Sbc_xInfo.u16GrlFlags;
+    Sbc_xInfo.u16BootOvuvStatus = Sbc_xInfo.u16OvuvStatus;
+    if (E_OK == Sbc_ReadReg(TRUE, SBC_FS26_FS_DIAG_SAFETY1_ADDR, &Sbc_xInfo.u16BootDiagSafety1))
+    {
+        Sbc_xInfo.bAbistAlarm = (0U == (Sbc_xInfo.u16BootDiagSafety1 & SBC_FS26_FS_ABIST1_PASS_MASK)) ||
+            ((SBC_FS26_FS_ABIST2_DONE_PASS == (Sbc_xInfo.u16BootDiagSafety1 & SBC_FS26_FS_ABIST2_DONE_MASK)) &&
+             (0U == (Sbc_xInfo.u16BootDiagSafety1 & SBC_FS26_FS_ABIST2_PASS_MASK)));
+        if (TRUE == Sbc_xInfo.bAbistAlarm)
+        {
+            Sbc_xInfo.u8ShutdownRequests |= SBC_SHUTDOWN_ABIST;
+        }
+    }
+    else
+    {
+        eResult = E_NOT_OK;
+    }
+    eResult |= Sbc_ReadReg(TRUE, SBC_FS26_FS_DIAG_SAFETY2_ADDR, &Sbc_xInfo.u16BootDiagSafety2);
+    Sbc_xInfo.eBootDiagnosticsResult = eResult;
+}
+
+/*!
+ * @brief       Update the MCU warm reset count retained in FS26 M_MEMORY1.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_UpdateMcuResetCount(void)
+{
+    uint16 u16Count;
+    Std_ReturnType eResult = Sbc_ReadReg(FALSE, SBC_FS26_M_MEMORY1_ADDR, &u16Count);
+
+    if (E_OK == eResult)
+    {
+        /* M_MEMORY1 starts at zero on FS26 POR. Count known MCU warm resets. */
+        if ((SBC_RESET_POWER_ON != Sbc_xInfo.eResetCause) &&
+            (SBC_RESET_DEBUG != Sbc_xInfo.eResetCause) &&
+            (SBC_RESET_UNKNOWN != Sbc_xInfo.eResetCause) &&
+            (u16Count <= SBC_MCU_RESET_LIMIT))
+        {
+            ++u16Count;
+            eResult = Sbc_WriteReg(FALSE, SBC_FS26_M_MEMORY1_ADDR, u16Count);
+        }
+
+        Sbc_xInfo.u16McuResetCount = u16Count;
+        if (u16Count > SBC_MCU_RESET_LIMIT)
+        {
+            Sbc_xInfo.u8ShutdownRequests |= SBC_SHUTDOWN_RESET_LIMIT;
+        }
+    }
+    Sbc_xInfo.eMcuResetCountResult = eResult;
+}
+
+/*!
+ * @brief       Evaluate a retained RSTB self-test request against the startup evidence.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_CheckPreviousRstbRequest(void)
+{
+    uint16 u16Key;
+
+    if ((E_OK == Sbc_ReadReg(FALSE, SBC_FS26_M_MEMORY0_ADDR, &u16Key)) &&
+        ((SBC_RSTB_CHECK_PENDING == u16Key) || (SBC_RSTB_CHECK_FAILED == u16Key)))
+    {
+        Sbc_xInfo.bRstbPathChecked = TRUE;
+        Sbc_xInfo.bRstbPathOk = (SBC_RSTB_CHECK_PENDING == u16Key) &&
+                                (SBC_RSTB_ATTRIBUTED == Sbc_xInfo.eRstbAttribution);
+        (void)Sbc_WriteReg(FALSE, SBC_FS26_M_MEMORY0_ADDR, 0U);
+    }
+}
+
+/*!
+ * @brief       Track consecutive SPI CRC errors and clear the sampled latch bits.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_MonitorSpiCrc(void)
+{
+    uint16 u16DiagSafety1 = 0U;
+    Std_ReturnType eResult = Sbc_ReadReg(FALSE, SBC_FS26_M_COM_FLG_ADDR, &Sbc_xInfo.u16ComFlg);
+    uint16 u16MainCrc = (E_OK == eResult) ? (Sbc_xInfo.u16ComFlg & SBC_FS26_M_MSPI_CRC_I_MASK) : 0U;
+    uint16 u16SafetyCrc;
+
+    eResult |= Sbc_ReadReg(TRUE, SBC_FS26_FS_DIAG_SAFETY1_ADDR, &u16DiagSafety1);
+    u16SafetyCrc = u16DiagSafety1 & SBC_FS26_FS_SPI_FS_CRC_MASK;
+    if (0U != u16MainCrc)
+    {
+        eResult |= Sbc_WriteReg(FALSE, SBC_FS26_M_COM_FLG_ADDR, u16MainCrc);
+    }
+    if (0U != u16SafetyCrc)
+    {
+        eResult |= Sbc_WriteReg(TRUE, SBC_FS26_FS_DIAG_SAFETY1_ADDR, u16SafetyCrc);
+    }
+
+    /* An unreadable interval breaks the streak. A failed clear leaves stale evidence. */
+    if ((E_OK != eResult) || (0U == (u16MainCrc | u16SafetyCrc)))
+    {
+        Sbc_xInfo.u32CrcErrStreak = 0U;
         return;
     }
 
-#if (STD_ON == SBC_FS0B_PATH_CHECK)
-    if (FALSE == Sbc_xInfo.bFs0bPathChecked)
+    Sbc_xInfo.u32CrcErrCnt++;
+    if (Sbc_xInfo.u32CrcErrStreak < SBC_CRC_LIMIT)
     {
-        (void)Sbc_Fs0bPathCheck();
+        Sbc_xInfo.u32CrcErrStreak++;
     }
+    if (Sbc_xInfo.u32CrcErrStreak >= SBC_CRC_LIMIT)
+    {
+        Sbc_xInfo.bCrcAlarm = TRUE;
+    }
+}
+
+#ifdef SBC_FS26_ASYNC_TRANSMIT
+/*!
+ * @brief       Wait for the RTD asynchronous SPI transfer to finish or time out.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      E_OK on success, E_NOT_OK otherwise.
+ */
+static Std_ReturnType Sbc_WaitAsyncDone(void)
+{
+    Sbc_fs26_SpiAsyncStatusType eStatus;
+#if (STD_ON == SBC_FS26_TIMEOUT_MECHANISM_LOOPS)
+    uint32 u32Remaining = SBC_FS26_ASYNC_TIMEOUT_U32;
+#else
+    const OsIf_CounterType eCounter = (OsIf_CounterType)SBC_FS26_TIMEOUT_OSIF_COUNTER_TYPE;
+    const uint32 u32Timeout = OsIf_MicrosToTicks(SBC_FS26_ASYNC_TIMEOUT_U32, eCounter);
+    uint32 u32RefTicks = OsIf_GetCounter(eCounter);
+    uint32 u32Elapsed = 0U;
 #endif
 
-#if (STD_ON == SBC_RSTB_PATH_CHECK)
-    if (FALSE == Sbc_xInfo.bRstbPathChecked)
+    do
     {
-        /* This request resets the MCU, the result is known on the next boot. */
-        (void)Sbc_RstbPathCheck();
+        eStatus = Sbc_fs26_GetAsyncTransmissionStatus();
+        if (SBC_FS26_TRANS_ON_GOING != eStatus)
+        {
+            return (SBC_FS26_TRANS_DONE == eStatus) ? E_OK : E_NOT_OK;
+        }
+#if (STD_ON == SBC_FS26_TIMEOUT_MECHANISM_LOOPS)
+        --u32Remaining;
+    } while (0U < u32Remaining);
+#else
+        u32Elapsed += OsIf_GetElapsed(&u32RefTicks, eCounter);
+    } while (u32Elapsed < u32Timeout);
+#endif
+
+    return E_NOT_OK;
+}
+#endif
+
+/*!
+ * @brief       Allow the FS26 pad diagnostic time to settle.
+ *
+ * @param[in]   u32DelayUs: Settling time in microseconds.
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_WaitForPathDiagnostic(uint32 u32DelayUs)
+{
+    const OsIf_CounterType eCounter = (OsIf_CounterType)OSIF_COUNTER_SYSTEM;
+    uint32 u32Ticks = OsIf_MicrosToTicks(u32DelayUs, eCounter);
+    uint32 u32RefTicks = OsIf_GetCounter(eCounter);
+    uint32 u32Elapsed = 0U;
+
+    while (u32Elapsed < u32Ticks)
+    {
+        u32Elapsed += OsIf_GetElapsed(&u32RefTicks, eCounter);
     }
+}
+
+/*!
+ * @brief       Request a functional reset after a failed path check when RTD supports it.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_ResetAfterPathFailure(void)
+{
+#if (STD_ON == MCU_PERFORM_RESET_API)
+    /* The board's RTD McuResetType is configured as functional reset. */
+    Mcu_PerformReset();
 #endif
 }
+
 /*==================================================================================================
 *                                        GLOBAL FUNCTIONS
 ==================================================================================================*/
 /*!
- * @brief       Initialise the FS26 driver and the supervision.
- * @details     Integration Manual chapter 4.1: the MCU, Port, Mcl and Spi modules
- *              are initialized before this call. Sbc_fs26_Init() only stores the
- *              configuration, Sbc_fs26_InitDevice() writes the INIT_FS registers,
- *              closes the window and releases FS0B.
+ * @brief       Initialize SBC supervision and capture the startup evidence before clearing it.
  *
- * @param[in]   pConfig: post-build configuration, NULL_PTR with precompile support.
+ * @param[in]   void
  * @param[out]  void
  *
- * @return      E_OK when the driver is ready, E_NOT_OK otherwise.
+ * @return      void
  */
 void Sbc_Init(void)
 {
-    uint16 u16Value = 0U;
-#if (STD_ON == SBC_INIT_DEVICE)
-    Std_ReturnType eResult = (Std_ReturnType)E_NOT_OK;
-#endif
+    if (TRUE == Sbc_bInitialized)
+    {
+        return;
+    }
 
     (void)memset(&Sbc_xInfo, 0, sizeof(Sbc_xInfo));
     Sbc_xInfo.eInitResult = E_NOT_OK;
     Sbc_xInfo.eInitDeviceResult = E_NOT_OK;
     Sbc_xInfo.eDevState = FS_STATES_INVALID;
+    Sbc_xInfo.eBootResetReadResult = E_NOT_OK;
+    Sbc_xInfo.eBootResetClearResult = E_NOT_OK;
+    Sbc_xInfo.eBootDiagnosticsResult = E_NOT_OK;
+    Sbc_xInfo.eMcuResetCountResult = E_NOT_OK;
 
-    /* SSR-SbcMon-001: the MCU reset source, sampled before any FS26 flag is used. */
     Sbc_xInfo.eResetCause = Sbc_MapResetReason();
+    Sbc_xInfo.u32McuResetRaw = (uint32)Mcu_GetResetRawValue();
+    Sbc_LoadWatchdogTiming();
+    Sbc_u32Fs0bPeriodTicks = pdMS_TO_TICKS(SBC_FS0B_MONITOR_MS);
+    Sbc_u32SafetyPeriodTicks = pdMS_TO_TICKS(SBC_SAFETY_MONITOR_MS);
+    Sbc_u32TsdPeriodTicks = pdMS_TO_TICKS(SBC_TSD_MONITOR_MS);
+    Sbc_u32Fs0bRemain = Sbc_u32Fs0bPeriodTicks;
+    Sbc_u32SafetyRemain = Sbc_u32SafetyPeriodTicks;
+    Sbc_u32TsdRemain = Sbc_u32TsdPeriodTicks;
+    Sbc_xLastTick = xTaskGetTickCount();
 
-    /* Supervision time base, the watchdog is serviced on the first cycle. */
-    Sbc_u32WdgPeriodTicks   = Sbc_TicksFromMs(SBC_WDG_REFRESH_MS);
-    Sbc_u32Fs0bPeriodTicks  = Sbc_TicksFromMs(SBC_FS0B_MONITOR_MS);
-    Sbc_u32FaultPeriodTicks = Sbc_TicksFromMs(SBC_FAULT_MONITOR_MS);
-    Sbc_u32TsdPeriodTicks   = Sbc_TicksFromMs(SBC_TSD_MONITOR_MS);
-    Sbc_u32WdgRemain        = 0U;
-    Sbc_u32Fs0bRemain       = Sbc_u32Fs0bPeriodTicks;
-    Sbc_u32FaultRemain      = Sbc_u32FaultPeriodTicks;
-    Sbc_u32TsdRemain        = Sbc_u32TsdPeriodTicks;
-    Sbc_u32LastTick         = OsIf_GetCounter((OsIf_CounterType)OSIF_COUNTER_SYSTEM);
-
-    /* Driver configuration, precompile or post-build. */
 #if (STD_ON == SBC_FS26_PRECOMPILE_SUPPORT)
     Sbc_xInfo.eInitResult = Sbc_fs26_Init(NULL_PTR);
 #else
-    Sbc_xInfo.eInitResult = Sbc_fs26_Init(&Sbc_fs26_xConfig);
+    Sbc_xInfo.eInitResult = Sbc_fs26_Init(Sbc_pRtdConfig);
 #endif
 
-    if ((Std_ReturnType)E_OK != Sbc_xInfo.eInitResult)
+    if (E_OK != Sbc_xInfo.eInitResult)
     {
         return;
     }
-
     Sbc_bInitialized = TRUE;
 
-    /* Identification. */
-    if (E_OK == Sbc_ReadReg(FALSE, SBC_FS26_M_DEVICEID_ADDR, &u16Value))
+    /* SSR-SbcMon-001: capture evidence before clearing it or initializing INIT_FS. */
+    Sbc_xInfo.eBootResetReadResult =
+        Sbc_ReadReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &Sbc_xInfo.u16BootSafeIos1);
+    if (E_OK == Sbc_xInfo.eBootResetReadResult)
     {
-        Sbc_xInfo.u16DeviceId = u16Value;
+        Sbc_xInfo.u16SafeIos1 = Sbc_xInfo.u16BootSafeIos1;
+        Sbc_xInfo.bRSTBEvent = (0U != (Sbc_xInfo.u16BootSafeIos1 & SBC_FS26_FS_RSTB_EVENT_MASK));
+        Sbc_xInfo.bExtRSTB = (0U != (Sbc_xInfo.u16BootSafeIos1 & SBC_FS26_FS_EXT_RSTB_MASK));
     }
-
-    if (E_OK == Sbc_ReadReg(FALSE, SBC_FS26_M_PROGID_ADDR, &u16Value))
+    Sbc_xInfo.eRstbAttribution = Sbc_AttributeReset(Sbc_xInfo.eResetCause,
+                                                   Sbc_xInfo.eBootResetReadResult,
+                                                   Sbc_xInfo.u16BootSafeIos1);
+    Sbc_CaptureBootDiagnostics();
+    if (E_OK == Sbc_xInfo.eBootResetReadResult)
     {
-        Sbc_xInfo.u16ProgId = u16Value;
+        Sbc_xInfo.eBootResetClearResult = Sbc_ClearResetFlags();
     }
+    Sbc_CheckPreviousRstbRequest();
+    Sbc_UpdateMcuResetCount();
 
-    /* FS26 RSTB_EVENT, a latched event: it is set at every FS26 power-up and is
-     * not cleared by an MCU reset. It is not the reset cause, see eResetCause. */
-    if (E_OK == Sbc_ReadReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16Value))
-    {
-        Sbc_xInfo.u16SafeIos1 = u16Value;
-        Sbc_xInfo.bRSTBEvent = (0U != (u16Value & SBC_FS26_FS_RSTB_EVENT_MASK));
-        Sbc_xInfo.bExtRSTB = (0U != (u16Value & SBC_FS26_FS_EXT_RSTB_MASK));
-    }
-
-    /* SSR-SbcMon-003/014: initial fail-safe flags. */
-    if (E_OK == Sbc_ReadReg(TRUE, SBC_FS26_FS_GRL_FLAGS_ADDR, &u16Value))
-    {
-        Sbc_xInfo.u16GrlFlags = u16Value;
-        Sbc_xInfo.bRailAlarm = (0U != (u16Value & SBC_GRL_RAIL_MASK));
-    }
-
-    /* The reset events are latched and were sampled above and from the MCU RGM.
-     * Clear them now, so RSTB_EVENT at the next boot means a new event. */
-    (void)Sbc_ClearResetFlags();
-
-    /* SSR-SbcMon-005/006/007: FCCU configuration is written by InitDevice from
-     * the CDD configuration, here the applied value is captured as evidence. */
-    (void)Sbc_ReadReg(TRUE, SBC_FS26_FS_I_SAFE_INPUTS_ADDR, &Sbc_xInfo.u16SafeInputs);
-
-    /* SSR-SbcMon-019: communication status. */
+    (void)Sbc_ReadReg(FALSE, SBC_FS26_M_DEVICEID_ADDR, &Sbc_xInfo.u16DeviceId);
+    (void)Sbc_ReadReg(FALSE, SBC_FS26_M_PROGID_ADDR, &Sbc_xInfo.u16ProgId);
     (void)Sbc_ReadReg(FALSE, SBC_FS26_M_COM_FLG_ADDR, &Sbc_xInfo.u16ComFlg);
-
-    /* SSR-SbcMon-012: the device must not be left in debug mode. */
-    Sbc_xInfo.eDevState = Sbc_fs26_GetDeviceState();
-    Sbc_xInfo.bDebugMode = (FS_STATES_DEBUG_ENTRY == Sbc_xInfo.eDevState);
+    Sbc_ReadDeviceStatus();
+    Sbc_ReadFccuDiagnostics();
+    Sbc_MonitorFaultCounter();
 
 #if (STD_ON == SBC_INIT_DEVICE)
-    /* SSR-SbcMon-004/013: close INIT_FS and start the external watchdog. */
-    eResult = Sbc_CloseInitFs();
-
-    if (((Std_ReturnType)E_OK == eResult) && (TRUE == SBC_WDG_SERVABLE))
-    {
-        Sbc_u32WdgRemain = 0U;
-    }
-#else
-    /* INIT_FS is kept open on purpose, see SBC_INIT_DEVICE in sbc.h. */
-    Sbc_xInfo.eInitDeviceResult = E_NOT_OK;
-#endif
-
-#if (STD_ON == SBC_ABIST2_AT_STARTUP) && (STD_ON == SBC_FS26_ABIST2_CHECK_API)
-    /* SSR-SbcMon-018: analog self-test of the supervised rails. */
-    (void)Sbc_fs26_PerformAbist2Check(SBC_FS26_MOR_VCORE);
+    (void)Sbc_CloseInitFs();
 #endif
 }
 
 /*!
- * @brief       Cyclic supervision.
+ * @brief       Run watchdog service and the periodic SBC monitors when due.
  *
  * @param[in]   void
  * @param[out]  void
@@ -442,142 +694,103 @@ void Sbc_MainFunction(void)
 
     /* SSR-SbcMon-015: answer the watchdog challenge inside the window. */
     if ((TRUE == Sbc_xInfo.bWatchdogEnabled) &&
-        (TRUE == Sbc_IsDue(&Sbc_u32WdgRemain, u32Delta, Sbc_u32WdgPeriodTicks)))
+        ((TickType_t)(Sbc_xLastTick - Sbc_xLastWdgAttempt) >= Sbc_u32WdgPeriodTicks))
     {
         (void)Sbc_RefreshWatchdog();
     }
 
-    /* SSR-SbcMon-002: FS0B supervision. */
     if (TRUE == Sbc_IsDue(&Sbc_u32Fs0bRemain, u32Delta, Sbc_u32Fs0bPeriodTicks))
     {
         Sbc_MonitorFs0b();
     }
 
-    /* SSR-SbcMon-016: watchdog failure counter. */
-    if (TRUE == Sbc_IsDue(&Sbc_u32FaultRemain, u32Delta, Sbc_u32FaultPeriodTicks))
+    /* SSR-SbcMon-014/016: poll independently of watchdog activation. */
+    if (TRUE == Sbc_IsDue(&Sbc_u32SafetyRemain, u32Delta, Sbc_u32SafetyPeriodTicks))
     {
+        (void)Sbc_ReadSafetyFlags();
         Sbc_MonitorFaultCounter();
     }
 
-    /* SSR-SbcMon-020: thermal supervision. */
+    if (u32Delta >= (Sbc_u32TsdRemain + Sbc_u32TsdPeriodTicks))
+    {
+        Sbc_xInfo.u32TsdStreak = 0U;
+    }
     if (TRUE == Sbc_IsDue(&Sbc_u32TsdRemain, u32Delta, Sbc_u32TsdPeriodTicks))
     {
         Sbc_MonitorTemperature();
     }
-
-    Sbc_DeferredPathChecks();
 }
 
 /*!
- * @brief       Refresh the external watchdog once.
- * @details     The safety diagnostics are read after every refresh, SSR-SbcMon-003,
- *              and the SPI status is evaluated for SSR-SbcMon-019.
+ * @brief       Refresh the FS26 watchdog and collect safety and SPI diagnostics.
  *
  * @param[in]   void
  * @param[out]  void
  *
- * @return      E_OK when the SBC accepted the refresh, E_NOT_OK otherwise.
+ * @return      E_OK on success, E_NOT_OK otherwise.
  */
 Std_ReturnType Sbc_RefreshWatchdog(void)
 {
-    Std_ReturnType eResult;
-    uint16 u16Value = 0U;
+    Std_ReturnType eRefreshResult;
+    Std_ReturnType eDiagnosticResult;
 
     if ((FALSE == Sbc_bInitialized) || (FALSE == Sbc_xInfo.bWatchdogEnabled))
     {
-        return (Std_ReturnType)E_NOT_OK;
+        return E_NOT_OK;
     }
 
-    eResult = Sbc_fs26_WdRefresh();
+    Sbc_xLastWdgAttempt = xTaskGetTickCount();
+    eRefreshResult = Sbc_fs26_WdRefresh();
     Sbc_xInfo.u32RefreshCnt++;
-
-    if ((Std_ReturnType)E_OK != eResult)
+    if (E_OK != eRefreshResult)
     {
         Sbc_xInfo.u32RefreshErrCnt++;
-        return eResult;
     }
 
-    /* SSR-SbcMon-003: no refresh without a safety diagnostic read. */
-    if (E_OK == Sbc_ReadReg(TRUE, SBC_FS26_FS_GRL_FLAGS_ADDR, &u16Value))
+    /* SSR-SbcMon-003: the diagnostic read also runs after a failed refresh. */
+    eDiagnosticResult = Sbc_ReadSafetyFlags();
+    if ((E_OK != eRefreshResult) || (E_OK != eDiagnosticResult) || (0U != Sbc_xInfo.u16GrlFlags))
     {
-        Sbc_xInfo.u16GrlFlags = u16Value;
-
-        if (0U != u16Value)
-        {
-            Sbc_xInfo.u32GrlFaultCnt++;
-        }
-
-        /* SSR-SbcMon-014: rails supervision through the same flag word. */
-        if (0U != (u16Value & SBC_GRL_RAIL_MASK))
-        {
-            Sbc_xInfo.bRailAlarm = TRUE;
-        }
+        Sbc_xInfo.u32GrlFaultCnt++;
+        Sbc_xInfo.bSafetyDiagAlarm = TRUE;
     }
+    Sbc_MonitorSpiCrc();
 
-    /* SSR-SbcMon-019: SPI CRC monitor, counted in consecutive cycles. */
-    if (E_OK == Sbc_ReadReg(FALSE, SBC_FS26_M_COM_FLG_ADDR, &u16Value))
-    {
-        Sbc_xInfo.u16ComFlg = u16Value;
-
-        if (0U != (u16Value & SBC_COM_ERR_MASK))
-        {
-            Sbc_xInfo.u32CrcErrStreak++;
-            Sbc_xInfo.u32CrcErrCnt++;
-
-            if (Sbc_xInfo.u32CrcErrStreak >= SBC_CRC_LIMIT)
-            {
-                Sbc_xInfo.bCrcAlarm = TRUE;
-            }
-        }
-        else
-        {
-            Sbc_xInfo.u32CrcErrStreak = 0U;
-        }
-    }
-
-    return eResult;
+    return eRefreshResult;
 }
 
 /*!
- * @brief       Close the INIT_FS window and start the watchdog.
+ * @brief       Check the prerequisites and use RTD to close INIT_FS and start the watchdog.
  *
  * @param[in]   void
  * @param[out]  void
  *
- * @return      E_OK when the device reached NORMAL_FS, E_NOT_OK otherwise.
+ * @return      E_OK on success, E_NOT_OK otherwise.
  */
 Std_ReturnType Sbc_CloseInitFs(void)
 {
-    Std_ReturnType eResult;
-
-    if (FALSE == Sbc_bInitialized)
+    if ((FALSE == Sbc_bInitialized) || (FALSE == Sbc_xInfo.bWatchdogServiceable) ||
+        (FALSE == Sbc_xInfo.bDeviceStateValid) || (TRUE == Sbc_xInfo.bDebugMode) ||
+        (FS_STATES_INIT_FS != Sbc_xInfo.eDevState))
     {
-        return (Std_ReturnType)E_NOT_OK;
-    }
-
-    /* A window shorter than the task period can only end in a reset loop. */
-    if (FALSE == SBC_WDG_SERVABLE)
-    {
-        return (Std_ReturnType)E_NOT_OK;
+        return E_NOT_OK;
     }
 
     Sbc_xInfo.bInitDeviceRequested = TRUE;
-    eResult = Sbc_fs26_InitDevice();
-    Sbc_xInfo.eInitDeviceResult = eResult;
-    Sbc_xInfo.eDevState = Sbc_fs26_GetDeviceState();
-    Sbc_xInfo.bWatchdogEnabled = ((Std_ReturnType)E_OK == eResult) &&
-                                 (FS_STATES_NORMAL_FS == Sbc_xInfo.eDevState);
+    Sbc_xInfo.eInitDeviceResult = Sbc_fs26_InitDevice();
+    Sbc_xLastWdgAttempt = xTaskGetTickCount();
+    Sbc_ReadDeviceStatus();
+    Sbc_xInfo.bWatchdogEnabled = (E_OK == Sbc_xInfo.eInitDeviceResult) &&
+                                 (FS_STATES_NORMAL_FS == Sbc_xInfo.eDevState) &&
+                                 (FALSE == Sbc_xInfo.bDebugMode);
+    Sbc_ReadFccuDiagnostics();
+    Sbc_MonitorFaultCounter();
 
-    if (TRUE == Sbc_xInfo.bWatchdogEnabled)
-    {
-        Sbc_u32WdgRemain = 0U;
-    }
-
-    return eResult;
+    return (TRUE == Sbc_xInfo.bWatchdogEnabled) ? E_OK : E_NOT_OK;
 }
 
 /*!
- * @brief       Disable the watchdog, debug only.
+ * @brief       Disable the FS26 watchdog through RTD for debug use.
  *
  * @param[in]   void
  * @param[out]  void
@@ -603,127 +816,131 @@ Std_ReturnType Sbc_DisableWatchdog(void)
     return eResult;
 }
 
-#ifdef SBC_FS26_ASYNC_TRANSMIT
 /*!
- * @brief       Wait until the async SPI transfer completes or fails.
- * @details     In async builds Sbc_fs26_ReadRegister only queues the frame;
- *              the queued frame is filled later by Sbc_fs26_SpiNotification().
- *              Poll the CDD async status here, mirroring the CDD internal
- *              WaitTransmissionDone timeout policy.
+ * @brief       Read one FS26 register through RTD and wait for SPI completion.
  *
- * @return      E_OK when the transfer finished, E_NOT_OK on failure/timeout.
- */
-static Std_ReturnType Sbc_WaitAsyncDone(void)
-{
-    Sbc_fs26_SpiAsyncStatusType eStatus;
-    uint32 u32Timeout;
-    uint32 u32RefTicks;
-    uint32 u32ElapsedTicks = 0U;
-
-    u32Timeout = OsIf_MicrosToTicks(SBC_FS26_ASYNC_TIMEOUT_U32, (OsIf_CounterType)OSIF_COUNTER_SYSTEM);
-    u32RefTicks = OsIf_GetCounter((OsIf_CounterType)OSIF_COUNTER_SYSTEM);
-    /* Wait until transmission finished. */
-    do
-    {
-        eStatus = Sbc_fs26_GetAsyncTransmissionStatus();
-        if (SBC_FS26_TRANS_FAILED == eStatus)
-        {
-            /* Fail state catches */
-            break;
-        }
-        u32ElapsedTicks += OsIf_GetElapsed(&u32RefTicks, (OsIf_CounterType)OSIF_COUNTER_SYSTEM);
-    } while ((u32ElapsedTicks <= u32Timeout) && (SBC_FS26_TRANS_ON_GOING == eStatus));
-
-    return (SBC_FS26_TRANS_DONE == eStatus) ? (Std_ReturnType)E_OK : (Std_ReturnType)E_NOT_OK;
-}
-#endif
-
-/*!
- * @brief       Read one register through the RTD driver.
- *
- * @param[in]   bIsFailSafe: register map.
- * @param[in]   u8Addr: register address.
- * @param[out]  pData: register content.
+ * @param[in]   bIsFailSafe: TRUE selects the fail-safe register map.
+ * @param[in]   u8Addr: Register address.
+ * @param[out]  pData: Register value on success.
  *
  * @return      E_OK on success, E_NOT_OK otherwise.
  */
 Std_ReturnType Sbc_ReadReg(boolean bIsFailSafe, uint8 u8Addr, uint16 *pData)
 {
-    Sbc_fs26_RxFrameType xFrame = {0U, 0U};
+#ifdef SBC_FS26_ASYNC_TRANSMIT
+    Sbc_fs26_RxFrameType *pFrame = &Sbc_xAsyncReadFrame;
+#else
+    Sbc_fs26_RxFrameType xFrame = {0};
+    Sbc_fs26_RxFrameType *pFrame = &xFrame;
+#endif
     Std_ReturnType eResult;
 
-    if (NULL_PTR == pData)
+    if ((FALSE == Sbc_bInitialized) || (NULL_PTR == pData))
     {
-        return (Std_ReturnType)E_NOT_OK;
+        return E_NOT_OK;
     }
 
-    eResult = Sbc_fs26_ReadRegister(bIsFailSafe, u8Addr, &xFrame);
 #ifdef SBC_FS26_ASYNC_TRANSMIT
-    /* Async: the queued frame is filled by the SPI completion callback, so
-     * wait for DONE/FAILED before copying the register value. */
-    if ((Std_ReturnType)E_OK == eResult)
+    if (SBC_FS26_TRANS_ON_GOING == Sbc_fs26_GetAsyncTransmissionStatus())
+    {
+        return E_NOT_OK;
+    }
+#endif
+    eResult = Sbc_fs26_ReadRegister(bIsFailSafe, u8Addr, pFrame);
+#ifdef SBC_FS26_ASYNC_TRANSMIT
+    if (E_OK == eResult)
     {
         eResult = Sbc_WaitAsyncDone();
     }
 #endif
-
-    if ((Std_ReturnType)E_OK == eResult)
+    if (E_OK == eResult)
     {
-        *pData = xFrame.u16ReadData;
+        *pData = pFrame->u16ReadData;
     }
 
     return eResult;
 }
 
 /*!
- * @brief       Write one register through the RTD driver.
+ * @brief       Write one FS26 register through RTD and wait for SPI completion.
  *
- * @param[in]   bIsFailSafe: register map.
- * @param[in]   u8Addr: register address.
- * @param[in]   u16Data: value to write.
+ * @param[in]   bIsFailSafe: TRUE selects the fail-safe register map.
+ * @param[in]   u8Addr: Register address.
+ * @param[in]   u16Data: Register value to write.
  * @param[out]  void
  *
  * @return      E_OK on success, E_NOT_OK otherwise.
  */
 Std_ReturnType Sbc_WriteReg(boolean bIsFailSafe, uint8 u8Addr, uint16 u16Data)
 {
-    return Sbc_fs26_WriteRegister(bIsFailSafe, u8Addr, u16Data);
+    Std_ReturnType eResult;
+
+    if (FALSE == Sbc_bInitialized)
+    {
+        return E_NOT_OK;
+    }
+#ifdef SBC_FS26_ASYNC_TRANSMIT
+    if (SBC_FS26_TRANS_ON_GOING == Sbc_fs26_GetAsyncTransmissionStatus())
+    {
+        return E_NOT_OK;
+    }
+#endif
+    eResult = Sbc_fs26_WriteRegister(bIsFailSafe, u8Addr, u16Data);
+#ifdef SBC_FS26_ASYNC_TRANSMIT
+    if (E_OK == eResult)
+    {
+        eResult = Sbc_WaitAsyncDone();
+    }
+#endif
+    return eResult;
 }
 
 /*!
- * @brief       Read the fault error counter.
+ * @brief       Read the active FSSM configuration and return the current fault counter.
  *
  * @param[in]   void
- * @param[out]  pCounter: counter value.
+ * @param[out]  pCounter: Current fault counter on success.
  *
  * @return      E_OK on success, E_NOT_OK otherwise.
  */
 Std_ReturnType Sbc_GetFaultCounter(uint8 *pCounter)
 {
-    Std_ReturnType eResult;
+    static const uint8 au8FaultLimits[] = {2U, 6U, 8U, 12U};
+    const Sbc_fs26_FssmRegType *pConfig = &Sbc_pRtdConfig->pInitConfig->xFssmReg;
+    const uint16 u16ConfigMask = SBC_FS26_FS_FLT_ERR_CNT_LIMIT_MASK | SBC_FS26_FS_FLT_ERR_REACTION_MASK;
+    uint16 u16Fssm;
+    uint16 u16Count;
+    uint16 u16LimitIndex;
 
-    if (NULL_PTR == pCounter)
+    if ((NULL_PTR == pCounter) ||
+        (E_OK != Sbc_ReadReg(TRUE, SBC_FS26_FS_I_FSSM_ADDR, &u16Fssm)))
     {
-        return (Std_ReturnType)E_NOT_OK;
+        return E_NOT_OK;
     }
 
-    eResult = Sbc_fs26_GetFaultErrorCounterValue(pCounter);
-
-    if ((Std_ReturnType)E_OK == eResult)
+    u16Count = u16Fssm & SBC_FS26_FS_FLT_ERR_CNT_MASK;
+    if (SBC_FS26_FS_FLT_ERR_CNT_12 < u16Count)
     {
-        Sbc_xInfo.u8FaultCounter = *pCounter;
+        return E_NOT_OK;
     }
+    u16LimitIndex = (u16Fssm & SBC_FS26_FS_FLT_ERR_CNT_LIMIT_MASK) >> SBC_FS26_FS_FLT_ERR_CNT_LIMIT_SHIFT;
+    Sbc_xInfo.u16Fssm = u16Fssm;
+    Sbc_xInfo.u8FaultCounterLimit = au8FaultLimits[u16LimitIndex];
+    Sbc_xInfo.bFaultConfigMatchesRtd = ((pConfig->u16FltErrCntLimit | pConfig->u16FltErrFs) ==
+                                        (u16Fssm & u16ConfigMask));
+    Sbc_xInfo.u8FaultCounter = (uint8)(u16Count >> SBC_FS26_FS_FLT_ERR_CNT_SHIFT);
+    *pCounter = Sbc_xInfo.u8FaultCounter;
 
-    return eResult;
+    return E_OK;
 }
 
 /*!
- * @brief       Release FS0B through the RTD sequence.
+ * @brief       Release the FS0B output through the RTD sequence.
  *
  * @param[in]   void
  * @param[out]  void
  *
- * @return      E_OK when the SBC accepted the release, E_NOT_OK otherwise.
+ * @return      E_OK on success, E_NOT_OK otherwise.
  */
 Std_ReturnType Sbc_ReleaseFs0b(void)
 {
@@ -731,135 +948,81 @@ Std_ReturnType Sbc_ReleaseFs0b(void)
 }
 
 /*!
- * @brief       RSTB path self-check, SSR-SbcMon-008.
+ * @brief       Mark the RSTB self-test and request a reset pulse through SPI.
  *
  * @param[in]   void
  * @param[out]  void
  *
- * @return      E_OK when the path was proven, E_NOT_OK otherwise.
+ * @return      E_NOT_OK if the request returns without resetting the MCU.
  */
 Std_ReturnType Sbc_RstbPathCheck(void)
 {
-    Std_ReturnType eResult;
-    uint16 u16Memory = 0U;
-    uint16 u16Ios = 0U;
-
     if (FALSE == Sbc_bInitialized)
     {
-        return (Std_ReturnType)E_NOT_OK;
+        return E_NOT_OK;
     }
 
-    eResult = Sbc_ReadReg(FALSE, SBC_FS26_M_MEMORY0_ADDR, &u16Memory);
-
-    if ((Std_ReturnType)E_OK != eResult)
-    {
-        Sbc_xInfo.bRstbPathChecked = TRUE;
-        Sbc_xInfo.bRstbPathOk = FALSE;
-        return eResult;
-    }
-
-    if (SBC_RSTB_KEY_U16 == u16Memory)
-    {
-        /* The key survived, the RSTB request did reset the MCU. */
-        (void)Sbc_WriteReg(FALSE, SBC_FS26_M_MEMORY0_ADDR, SBC_RSTB_I_KEY_U16);
-        Sbc_xInfo.bRstbPathChecked = TRUE;
-        Sbc_xInfo.bRstbPathOk = TRUE;
-        return (Std_ReturnType)E_OK;
-    }
-
-    if (SBC_RSTB_I_KEY_U16 == u16Memory)
-    {
-        /* A previous attempt did not reset the MCU. */
-        Sbc_xInfo.bRstbPathChecked = TRUE;
-        Sbc_xInfo.bRstbPathOk = FALSE;
-        return (Std_ReturnType)E_NOT_OK;
-    }
-
-    /* First pass: mark the attempt, then request RSTB. */
-    eResult = Sbc_WriteReg(FALSE, SBC_FS26_M_MEMORY0_ADDR, SBC_RSTB_KEY_U16);
-
-    if ((Std_ReturnType)E_OK == eResult)
-    {
-        eResult = Sbc_ReadReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16Ios);
-    }
-
-    if ((Std_ReturnType)E_OK == eResult)
-    {
-        eResult = Sbc_WriteReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR,
-                               (uint16)(u16Ios | SBC_FS26_FS_RSTB_REQ_MASK));
-    }
-
-    /* Read back the diagnostic bit: set means the pad did not follow the command. */
-    if ((Std_ReturnType)E_OK == eResult)
-    {
-        (void)Sbc_ReadReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16Ios);
-    }
-
-    /* Reaching this line means the MCU was not reset. */
-    (void)Sbc_WriteReg(FALSE, SBC_FS26_M_MEMORY0_ADDR, SBC_RSTB_I_KEY_U16);
     Sbc_xInfo.bRstbPathChecked = TRUE;
     Sbc_xInfo.bRstbPathOk = FALSE;
+    if ((E_OK == Sbc_ClearResetFlags()) &&
+        (E_OK == Sbc_WriteReg(FALSE, SBC_FS26_M_MEMORY0_ADDR, SBC_RSTB_CHECK_PENDING)) &&
+        (E_OK == Sbc_WriteReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, SBC_FS26_FS_RSTB_REQ_MASK)))
+    {
+        /* With a working path the MCU resets and checks the retained key at boot. */
+        Sbc_WaitForPathDiagnostic(SBC_RSTB_DIAG_WAIT_US);
+        (void)Sbc_ReadReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &Sbc_xInfo.u16SafeIos1);
+    }
 
-    return (Std_ReturnType)E_NOT_OK;
+    (void)Sbc_WriteReg(FALSE, SBC_FS26_M_MEMORY0_ADDR, SBC_RSTB_CHECK_FAILED);
+    Sbc_ResetAfterPathFailure();
+    return E_NOT_OK;
 }
 
 /*!
- * @brief       FS0B path self-check, SSR-SbcMon-010.
+ * @brief       Assert FS0B and verify its driver state, pad sense, and diagnostic flag.
  *
  * @param[in]   void
  * @param[out]  void
  *
- * @return      E_OK when the path was proven, E_NOT_OK otherwise.
+ * @return      E_OK on success, E_NOT_OK otherwise.
  */
 Std_ReturnType Sbc_Fs0bPathCheck(void)
 {
-    Std_ReturnType eResult;
-    uint16 u16Ios = 0U;
-    uint16 u16Check = 0U;
+    uint16 u16Ios;
 
     if (FALSE == Sbc_bInitialized)
     {
-        return (Std_ReturnType)E_NOT_OK;
+        return E_NOT_OK;
     }
-
-    eResult = Sbc_ReadReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16Ios);
-
-    if ((Std_ReturnType)E_OK != eResult)
-    {
-        Sbc_xInfo.bFs0bPathChecked = TRUE;
-        Sbc_xInfo.bFs0bPathOk = FALSE;
-        return eResult;
-    }
-
-    /* Assert FS0B through the digital command. */
-    eResult = Sbc_WriteReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR,
-                           (uint16)(u16Ios | SBC_FS26_FS_FS0B_REQ_MASK));
-
-    if ((Std_ReturnType)E_OK == eResult)
-    {
-        eResult = Sbc_ReadReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16Check);
-    }
-
-    if ((Std_ReturnType)E_OK == eResult)
-    {
-        /* FS0B_DIAG set means the pad does not follow the digital command. */
-        Sbc_xInfo.bFs0bPathOk = (0U == (u16Check & SBC_FS26_FS_FS0B_DIAG_MASK));
-    }
-
-    /* Remove the request again, the FS0B release is a separate sequence. */
-    (void)Sbc_WriteReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR,
-                       (uint16)(u16Ios & (uint16)(~SBC_FS26_FS_FS0B_REQ_MASK)));
 
     Sbc_xInfo.bFs0bPathChecked = TRUE;
+    Sbc_xInfo.bFs0bPathOk = FALSE;
+    if ((E_OK == Sbc_WriteReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, SBC_FS26_FS_FS0B_DIAG_MASK)) &&
+        (E_OK == Sbc_WriteReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, SBC_FS26_FS_FS0B_REQ_MASK)))
+    {
+        Sbc_WaitForPathDiagnostic(SBC_FS0B_DIAG_WAIT_US);
+        if (E_OK == Sbc_ReadReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16Ios))
+        {
+            Sbc_xInfo.u16SafeIos1 = u16Ios;
+            Sbc_xInfo.bFs0bPathOk =
+                (0U == (u16Ios & (SBC_FS26_FS_FS0B_DIAG_MASK | SBC_FS26_FS_FS0B_SNS_MASK |
+                                   SBC_FS26_FS_FS0B_DRV_MASK)));
+        }
+    }
 
-    return (TRUE == Sbc_xInfo.bFs0bPathOk) ? (Std_ReturnType)E_OK : (Std_ReturnType)E_NOT_OK;
+    if (FALSE == Sbc_xInfo.bFs0bPathOk)
+    {
+        Sbc_ResetAfterPathFailure();
+        return E_NOT_OK;
+    }
+    return E_OK;
 }
 
 /*!
- * @brief       Read the supervision snapshot.
+ * @brief       Copy the current supervision snapshot to the caller.
  *
  * @param[in]   void
- * @param[out]  pInfo: destination.
+ * @param[out]  pInfo: Destination for the supervision snapshot.
  *
  * @return      E_OK on success, E_NOT_OK otherwise.
  */
@@ -876,12 +1039,12 @@ Std_ReturnType Sbc_GetInfo(Sbc_InfoType *pInfo)
 }
 
 /*!
- * @brief       Text of a device state.
+ * @brief       Return a display name for an FS26 device state.
  *
- * @param[in]   eState: device state.
+ * @param[in]   eState: FS26 device state.
  * @param[out]  void
  *
- * @return      Read only string.
+ * @return      Read-only display name.
  */
 const char *Sbc_StateName(Sbc_fs26_DeviceState eState)
 {
@@ -902,30 +1065,7 @@ const char *Sbc_StateName(Sbc_fs26_DeviceState eState)
 }
 
 /*!
- * @brief       Reset cause of the MCU. SSR-SbcMon-001.
- *
- * @param[in]   void
- * @param[out]  pCause: reset cause.
- *
- * @return      E_OK on success, E_NOT_OK otherwise.
- */
-Std_ReturnType Sbc_GetResetCause(Sbc_ResetCauseType *pCause)
-{
-    if (NULL_PTR == pCause)
-    {
-        return (Std_ReturnType)E_NOT_OK;
-    }
-
-    *pCause = Sbc_xInfo.eResetCause;
-
-    return (Std_ReturnType)E_OK;
-}
-
-/*!
- * @brief       Clear the latched FS26 reset event flags. SSR-SbcMon-001.
- * @details     FS_SAFE_IOS_1 is clear-on-write: writing '1' clears RSTB_EVENT
- *              and EXT_RSTB. Every command bit is written as 0, so the request
- *              bits (RSTB_REQ, FS0B_REQ, FS1B_REQ, GOTO_INIT) stay inactive.
+ * @brief       Clear the FS26 RSTB event and diagnostic flags and confirm by readback.
  *
  * @param[in]   void
  * @param[out]  void
@@ -934,22 +1074,25 @@ Std_ReturnType Sbc_GetResetCause(Sbc_ResetCauseType *pCause)
  */
 Std_ReturnType Sbc_ClearResetFlags(void)
 {
-    if (FALSE == Sbc_bInitialized)
-    {
-        return (Std_ReturnType)E_NOT_OK;
-    }
+    const uint16 u16Mask = SBC_FS26_FS_RSTB_EVENT_MASK | SBC_FS26_FS_EXT_RSTB_MASK |
+                           SBC_FS26_FS_RSTB_DIAG_MASK;
+    uint16 u16Ios;
 
-    return Sbc_WriteReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR,
-                        (uint16)(SBC_FS26_FS_RSTB_EVENT_MASK | SBC_FS26_FS_EXT_RSTB_MASK));
+    if ((E_OK != Sbc_WriteReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, u16Mask)) ||
+        (E_OK != Sbc_ReadReg(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16Ios)))
+    {
+        return E_NOT_OK;
+    }
+    return (0U == (u16Ios & u16Mask)) ? E_OK : E_NOT_OK;
 }
 
 /*!
- * @brief       Text of a reset cause.
+ * @brief       Return a display name for the MCU reset cause.
  *
- * @param[in]   eCause: reset cause.
+ * @param[in]   eCause: MCU reset cause.
  * @param[out]  void
  *
- * @return      Read only string.
+ * @return      Read-only display name.
  */
 const char *Sbc_ResetCauseName(Sbc_ResetCauseType eCause)
 {
@@ -957,7 +1100,7 @@ const char *Sbc_ResetCauseName(Sbc_ResetCauseType eCause)
 
     switch (eCause)
     {
-        case SBC_RESET_PIN_RSTB: pcName = "RSTB pin (FS26)"; break;
+        case SBC_RESET_PIN_RSTB: pcName = "External reset pin"; break;
         case SBC_RESET_DEBUG:    pcName = "debug";           break;
         case SBC_RESET_SOFTWARE: pcName = "software";        break;
         case SBC_RESET_POWER_ON: pcName = "power-on";        break;

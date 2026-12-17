@@ -39,9 +39,7 @@ extern "C" {
 /*==================================================================================================
 *                                         INCLUDE FILES
 ==================================================================================================*/
-#include "Global_Cfg.h"
 #include "CDD_Sbc_fs26.h"
-#include "CDD_Sbc_fs26_Regs.h"
 /*==================================================================================================
 *                                       DEFINES AND MACROS
 ==================================================================================================*/
@@ -50,125 +48,57 @@ extern "C" {
 */
 #define SBC_MODULE_ENABLE                   (STD_ON)
 
-/**
-* @brief   Close the INIT_FS window and start the FS26 watchdog inside Sbc_Init().
-* @details SSR-SbcMon-004 / SSR-SbcMon-013. Sbc_fs26_InitDevice() sends the first
-*          watchdog refresh, which closes INIT_FS and activates the window in
-*          FS_WDW_DURATION. From that moment the SBC asserts RSTB / FS0B when a
-*          refresh is late, so the module refuses to do it unless the service
-*          period can meet the window (see the compile time check below).
-*          Keep it STD_OFF to explore the device through the CLI while the
-*          watchdog window is still shorter than the task period.
-*/
+/* Leave INIT_FS open in the default Debug_RAM configuration. */
+#ifndef SBC_INIT_DEVICE
 #define SBC_INIT_DEVICE                     (STD_OFF)
+#endif
+#if (STD_ON == SBC_INIT_DEVICE) && ((STD_OFF == SBC_FS26_CLOSE_INITFS_ENABLED) || \
+                                    (STD_ON == SBC_FS26_DISABLE_WDG_TIMER) || \
+                                    (STD_ON == SBC_FS26_EXTERNAL_WDG_USED))
+#error "SBC_INIT_DEVICE requires the FS26 CDD to close INIT_FS and manage the watchdog."
+#endif
 
-/**
- * @brief Maximum Duration allowed for Async SPI complete before a timeout is reported.
- */
-#define SBC_ASYNC_TIMEOUT_MS                (SBC_FS26_ASYNC_TIMEOUT_U32/1000U)
-
-/**
-* @brief   Period in ms of the task that calls Sbc_MainFunction().
-*/
-#define SBC_WDG_SERVICE_PERIOD_MS           (10U)
-
-/**
-* @brief   Watchdog window programmed in the CDD configuration (FS_WDW_DURATION).
-* @details Keep in sync with Sbc_fs26_xConfig.xInitConfig->xWdwDurationReg.u16WdwPeriod.
-*          The generated configuration currently uses SBC_FS26_FS_WDW_PERIOD_3MS.
-*/
-#define SBC_WDG_WINDOW_MS                   (3U)
-
-/**
-* @brief   Requested watchdog refresh period. Must stay below half the window.
-*/
-#define SBC_WDG_REFRESH_MS                  (1U)
-
-/**
-* @brief   Refresh the watchdog from Sbc_MainFunction(). SSR-SbcMon-015.
-*/
-#define SBC_WDG_AUTO_REFRESH                (STD_ON)
-
-/**
-* @brief   Run the RSTB path self-check once the device is in NORMAL_FS.
-* @details SSR-SbcMon-008. The check requests RSTB through SPI, so the MCU is
-*          reset on purpose. Keep STD_OFF until the boot flow can tolerate it.
-*/
-#define SBC_RSTB_PATH_CHECK                 (STD_OFF)
-
-/**
-* @brief   Run the FS0B path self-check once the device is in NORMAL_FS.
-* @details SSR-SbcMon-010. Asserts FS0B through SPI for the duration of the check.
-*/
-#define SBC_FS0B_PATH_CHECK                 (STD_OFF)
-
-/**
-* @brief   Launch ABIST2 on demand at start-up. SSR-SbcMon-018.
-* @details Requires SBC_FS26_ABIST2_CHECK_API = STD_ON in the CDD configuration.
-*/
-#define SBC_ABIST2_AT_STARTUP               (STD_OFF)
-
-/**
-* @brief   Supervision periods, taken from the fault tolerant time intervals.
-*/
-#define SBC_FS0B_MONITOR_MS                 (500U)      /* SSR-SbcMon-002 */
-#define SBC_FAULT_MONITOR_MS                (100U)      /* SSR-SbcMon-016 */
-#define SBC_TSD_MONITOR_MS                  (100U)      /* SSR-SbcMon-020 */
-
-/**
-* @brief   Consecutive event limits.
-*/
+/* Application monitoring periods and thresholds from the SBC requirements. */
+#define SBC_FS0B_MONITOR_MS                 (500U)     /* SSR-SbcMon-002 */
+#define SBC_SAFETY_MONITOR_MS               (50U)      /* SSR-SbcMon-014/016 */
+#define SBC_TSD_MONITOR_MS                  (100U)     /* SSR-SbcMon-020 */
 #define SBC_TSD_LIMIT                       (7U)        /* SSR-SbcMon-020 */
 #define SBC_CRC_LIMIT                       (3U)        /* SSR-SbcMon-019 */
+#define SBC_MCU_RESET_LIMIT                 (6U)        /* SSR-SbcMon-009 */
 
-/**
-* @brief   Fault error counter limit programmed in FS_I_FSSM (SSR-SbcMon-011).
-* @details Keep in sync with xInitConfig->xFssmReg.u16FltErrCntLimit
-*          (the generated configuration uses SBC_FS26_FS_FLT_ERR_CNT_LIMIT_6).
-*/
-#define SBC_FAULT_COUNTER_LIMIT             (6U)
-
-/**
-* @brief   Expected DEV_ID of the on-board device (PFS2613HMDGVAD).
-*/
+/* Board-specific device ID. */
 #define SBC_DEV_ID_EXPECTED_U8              (0x10U)
 
-/**
-* @brief   Keys used by the RSTB path self-check, see IM chapter 6.3.1.
-*/
-#define SBC_RSTB_KEY_U16                    (0x1234U)
-#define SBC_RSTB_I_KEY_U16                  (0x4321U)
-
-/**
-* @brief   TRUE when the service task can meet the configured watchdog window.
-*/
-#define SBC_WDG_SERVABLE                    ((boolean)(SBC_WDG_WINDOW_MS > (2U * SBC_WDG_SERVICE_PERIOD_MS)))
-
-/**
-* @brief   Reject a configuration that would reset the MCU in a loop.
-*/
-#if (STD_ON == SBC_INIT_DEVICE) && (SBC_WDG_WINDOW_MS <= (2U * SBC_WDG_SERVICE_PERIOD_MS))
-#error "SBC_INIT_DEVICE needs SBC_WDG_WINDOW_MS > 2 * SBC_WDG_SERVICE_PERIOD_MS. Enlarge FS_WDW_PERIOD in the CDD configuration (128 ms is a good bring-up value) or keep SBC_INIT_DEVICE = STD_OFF."
-#endif
+/* Latched requests. The application owns system shutdown. */
+#define SBC_SHUTDOWN_RESET_LIMIT            (0x01U)
+#define SBC_SHUTDOWN_DEBUG_MODE             (0x02U)
+#define SBC_SHUTDOWN_RAIL                   (0x04U)
+#define SBC_SHUTDOWN_FAULT_LIMIT            (0x08U)
+#define SBC_SHUTDOWN_ABIST                  (0x10U)
+#define SBC_SHUTDOWN_TEMPERATURE            (0x20U)
 /*==================================================================================================
 *                              TYPEDEFS (STRUCTURES, UNIONS, ENUMS)
 ==================================================================================================*/
 /*!
- * @brief   Reset cause of the MCU, SSR-SbcMon-001.
- * @details Only SBC_RESET_PIN_RSTB (MCU_F_EXR_RESET, the RSTB pin) means the SBC
- *          reset the MCU. The FS26 RSTB_EVENT bit is a latched event and is set at
- *          every FS26 power-up as well, so it cannot answer the question alone.
+ * @brief   MCU reset cause reported by RGM, SSR-SbcMon-001.
  */
 typedef enum
 {
     SBC_RESET_UNKNOWN = 0U,     /*!< Mcu_GetResetReason was undefined, or the MCU is not initialized. */
-    SBC_RESET_PIN_RSTB,         /*!< External reset through the RSTB pin, FS26. */
+    SBC_RESET_PIN_RSTB,         /*!< External reset through the MCU reset pin. */
     SBC_RESET_DEBUG,            /*!< JTAG reset or debug functional reset, debugger. */
     SBC_RESET_SOFTWARE,         /*!< Software functional or destructive reset. */
     SBC_RESET_POWER_ON,         /*!< Power-on reset. */
     SBC_RESET_MULTIPLE,         /*!< More than one reset source logged. */
     SBC_RESET_OTHER             /*!< Any other reset source. */
 } Sbc_ResetCauseType;
+
+typedef enum
+{
+    SBC_RSTB_UNDETERMINED = 0U,
+    SBC_RSTB_NOT_ATTRIBUTED,
+    SBC_RSTB_ATTRIBUTED
+} Sbc_RstbAttributionType;
 
 /*!
  * @brief   Snapshot of the SBC monitor.
@@ -182,16 +112,50 @@ typedef struct
     uint16                  u16ProgId;          /*!< M_PROGID. */
     uint16                  u16GrlFlags;        /*!< Last FS_GRL_FLAGS. */
     uint16                  u16SafeIos1;        /*!< Last FS_SAFE_IOS_1. */
+    uint16                  u16BootSafeIos1;    /*!< FS_SAFE_IOS_1 before clearing startup flags. */
+    uint16                  u16BootGrlFlags;
+    uint16                  u16BootDiagSafety1;
+    uint16                  u16BootDiagSafety2;
+    uint16                  u16BootOvuvStatus;
+    uint32                  u32McuResetRaw;
     uint16                  u16SafeInputs;      /*!< Last FS_I_SAFE_INPUTS, FCCU configuration evidence. */
+    uint16                  u16DiagSafety2;     /*!< FCCU diagnostics and live pin levels. */
+    uint16                  u16Fssm;            /*!< Latest FS_I_FSSM. */
+    uint16                  u16Fs0bGrlFlags;    /*!< Diagnostic reason captured during FS0B assertion. */
+    uint16                  u16Fs0bDiagSafety1;
+    uint16                  u16Fs0bDiagSafety2;
+    uint16                  u16Fs0bOvuvStatus;
+    uint16                  u16OvuvStatus;      /*!< Latest rail fault detail. */
     uint16                  u16ComFlg;          /*!< Last M_COM_FLG. */
-    uint16                  u16TsdFlg;          /*!< Last M_TSD_FLG. */
+    uint16                  u16ThermalStatus;   /*!< Last M_STATUS, including live TWARN_S. */
+    uint16                  u16McuResetCount;   /*!< Warm resets retained in FS26 M_MEMORY1. */
+    uint16                  u16WdgWindowMs;     /*!< Window configured in RTD. */
     uint8                   u8FaultCounter;     /*!< Last fault error counter value. */
+    uint8                   u8FaultCounterLimit;/*!< Active limit decoded from FS_I_FSSM. */
+    uint8                   u8ShutdownRequests; /*!< SBC_SHUTDOWN_* bit mask. */
+    boolean                 bWatchdogServiceable;
     boolean                 bWatchdogEnabled;   /*!< TRUE once INIT_FS has been closed. */
     boolean                 bRSTBEvent;         /*!< FS26 RSTB_EVENT (latched). */
     boolean                 bExtRSTB;           /*!< FS26 External Reset. */
     Sbc_ResetCauseType      eResetCause;        /*!< SSR-SbcMon-001: reset cause from Mcu_GetResetReason(). */
+    Sbc_RstbAttributionType eRstbAttribution;   /*!< RGM and SPI evidence. Attribution assumes a connected RSTB path. */
+    Std_ReturnType          eBootResetReadResult;
+    Std_ReturnType          eBootResetClearResult;
+    Std_ReturnType          eBootDiagnosticsResult;
+    Std_ReturnType          eMcuResetCountResult;
     boolean                 bInitDeviceRequested; /*!< TRUE once Sbc_fs26_InitDevice was called. */
-    boolean                 bDebugMode;         /*!< SSR-SbcMon-012: sample was taken in debug entry. */
+    boolean                 bDeviceStateValid;
+    boolean                 bDebugMode;         /*!< FS_STATES.DBG_MODE. */
+    boolean                 bAbistAlarm;
+    boolean                 bSafeInputsMatchRtd;
+    boolean                 bFaultConfigMatchesRtd;
+    boolean                 bFccuDiagValid;
+    boolean                 bFccuPairFault;
+    boolean                 bFccu1High;
+    boolean                 bFccu2High;
+    boolean                 bFs0bAsserted;
+    boolean                 bFs0bReasonValid;
+    boolean                 bSafetyDiagAlarm;
     boolean                 bRstbPathChecked;   /*!< SSR-SbcMon-008 done. */
     boolean                 bRstbPathOk;        /*!< SSR-SbcMon-008 result. */
     boolean                 bFs0bPathChecked;   /*!< SSR-SbcMon-010 done. */
@@ -202,7 +166,7 @@ typedef struct
     boolean                 bRailAlarm;         /*!< SSR-SbcMon-014: voltage monitoring reported a fault. */
     uint32                  u32RefreshCnt;      /*!< Watchdog refreshes requested. */
     uint32                  u32RefreshErrCnt;   /*!< Watchdog refreshes refused or reported bad. */
-    uint32                  u32GrlFaultCnt;     /*!< Refreshes after which FS_GRL_FLAGS was not zero. */
+    uint32                  u32GrlFaultCnt;     /*!< Refresh intervals with a refresh or diagnostic fault. */
     uint32                  u32CrcErrStreak;    /*!< Current consecutive SPI error streak. */
     uint32                  u32CrcErrCnt;       /*!< Total SPI error samples. */
     uint32                  u32Fs0bAssertCnt;   /*!< FS0B assertions seen by the 500 ms monitor. */
@@ -226,51 +190,11 @@ typedef struct
 void Sbc_Init(void);
 
 /*!
- * @brief       Reset cause of the MCU. SSR-SbcMon-001.
- * @details     Sampled once in Sbc_Init() from Mcu_GetResetReason(). Only
- *              SBC_RESET_PIN_RSTB (MCU_F_EXR_RESET) means the MCU was reset by
- *              the FS26 RSTB pin. A debugger reset (Debug_RAM) gives
- *              SBC_RESET_DEBUG, a cold start gives SBC_RESET_POWER_ON.
- *
- * @param[in]   void
- * @param[out]  pCause: reset cause.
- *
- * @return      E_OK on success, E_NOT_OK otherwise.
- */
-Std_ReturnType Sbc_GetResetCause(Sbc_ResetCauseType *pCause);
-
-/*!
- * @brief       Text of a reset cause.
- *
- * @param[in]   eCause: reset cause.
- * @param[out]  void
- *
- * @return      Read only string, never NULL_PTR.
- */
-const char *Sbc_ResetCauseName(Sbc_ResetCauseType eCause);
-
-/*!
- * @brief       Clear the latched FS26 reset event flags (RSTB_EVENT, EXT_RSTB).
- * @details     FS_SAFE_IOS_1 is clear-on-write: writing '1' clears the latched
- *              event bit. Sbc_Init() samples the flags first and calls this
- *              afterwards, so a set flag at the next boot means a new reset event
- *              since the clear. Note the FS26 asserts RSTB at its own power-up as
- *              well, so the first boot after power-on will always read 1.
- *
- * @param[in]   void
- * @param[out]  void
- *
- * @return      E_OK on success, E_NOT_OK otherwise.
- */
-Std_ReturnType Sbc_ClearResetFlags(void);
-
-/*!
  * @brief       Cyclic supervision, call it from the SBC task.
  * @details     One call performs, at the configured periods: watchdog refresh plus
  *              safety diagnostic read (SSR-SbcMon-003/015/019), FS0B monitor
- *              (SSR-SbcMon-002), fault error counter monitor (SSR-SbcMon-016),
- *              thermal monitor (SSR-SbcMon-020) and the deferred path self-checks
- *              (SSR-SbcMon-008/010).
+ *              (SSR-SbcMon-002), rail and fault error counter monitor
+ *              (SSR-SbcMon-014/016), and thermal monitor (SSR-SbcMon-020).
  *
  * @param[in]   void
  * @param[out]  void
@@ -291,8 +215,8 @@ Std_ReturnType Sbc_RefreshWatchdog(void);
 
 /*!
  * @brief       Close the INIT_FS window and start the watchdog.
- * @details     Wrapper around Sbc_fs26_InitDevice() that refuses to run when the
- *              task period cannot meet the configured window.
+ * @details     Uses Sbc_fs26_InitDevice() once the device is in INIT_FS and
+ *              the RTD watchdog configuration supports the service task.
  *
  * @param[in]   void
  * @param[out]  void
@@ -356,10 +280,9 @@ Std_ReturnType Sbc_ReleaseFs0b(void);
 
 /*!
  * @brief       RSTB path self-check. SSR-SbcMon-008.
- * @details     Follows the sequence documented in the Integration Manual: a key is
- *              stored in M_MEMORY0, RSTB is requested through FS_SAFE_IOS_1 and the
- *              key is read back after the reset. The call resets the MCU on purpose
- *              when the key is not yet present.
+ * @details     Stores a key in M_MEMORY0 and requests RSTB assertion. At the next
+ *              boot the key is evaluated with the MCU and FS26 reset evidence.
+ *              If the request returns without an MCU reset, the check fails.
  *
  * @param[in]   void
  * @param[out]  void
@@ -380,6 +303,8 @@ Std_ReturnType Sbc_Fs0bPathCheck(void);
 
 /*!
  * @brief       Read the whole supervision snapshot.
+ * @details     The snapshot contains evidence for CAN reporting and latched
+ *              shutdown requests. Call from the SBC task context.
  *
  * @param[in]   void
  * @param[out]  pInfo: destination, must not be NULL_PTR.
@@ -397,6 +322,27 @@ Std_ReturnType Sbc_GetInfo(Sbc_InfoType *pInfo);
  * @return      Read only string, never NULL_PTR.
  */
 const char *Sbc_StateName(Sbc_fs26_DeviceState eState);
+
+/*!
+ * @brief       Clear the FS26 RSTB event, external reset and pad diagnostic flags.
+ * @details     Uses write-one-to-clear bits after capturing the startup evidence.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      E_OK on success, E_NOT_OK otherwise.
+ */
+Std_ReturnType Sbc_ClearResetFlags(void);
+
+/*!
+ * @brief       Text of a reset cause.
+ *
+ * @param[in]   eCause: reset cause.
+ * @param[out]  void
+ *
+ * @return      Read only string, never NULL_PTR.
+ */
+const char *Sbc_ResetCauseName(Sbc_ResetCauseType eCause);
 
 #ifdef __cplusplus
 }

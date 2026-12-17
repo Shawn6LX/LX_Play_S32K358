@@ -259,12 +259,15 @@ static void Sbc_Cli_ShowInfo(void)
     (void)CLI_Printf("PROG_ID     : 0x%04X\r\n", (unsigned)Sbc_Cli_xInfo.u16ProgId);
     (void)CLI_Printf("Watchdog    : %s\r\n", (TRUE == Sbc_Cli_xInfo.bWatchdogEnabled) ? "running" : "not started");
     (void)CLI_Printf("MCU reset   : %s\r\n", Sbc_ResetCauseName(Sbc_Cli_xInfo.eResetCause));
-    (void)CLI_Printf("RSTB_EVT    : %s (latched, not the reset cause)\r\n",
-                     (TRUE == Sbc_Cli_xInfo.bRSTBEvent) ? "yes" : "no");
-    (void)CLI_Printf("Debug mode  : %s\r\n", (TRUE == Sbc_Cli_xInfo.bDebugMode) ? "yes" : "no");
+    (void)CLI_Printf("Debug mode  : %s\r\n", (FALSE == Sbc_Cli_xInfo.bDeviceStateValid) ? "unknown" :
+                     ((TRUE == Sbc_Cli_xInfo.bDebugMode) ? "yes" : "no"));
     (void)CLI_Printf("SAFE_INPUTS : 0x%04X\r\n", (unsigned)Sbc_Cli_xInfo.u16SafeInputs);
-    (void)CLI_Printf("FCCU_CFG    : 0x%1X\r\n",
-                     (unsigned)((Sbc_Cli_xInfo.u16SafeInputs & SBC_FS26_FS_FCCU_CFG_MASK) >> SBC_FS26_FS_FCCU_CFG_SHIFT));
+    (void)CLI_Printf("FCCU config : %s, DIAG2 0x%04X (%s, pins %u/%u)\r\n",
+                     (TRUE == Sbc_Cli_xInfo.bSafeInputsMatchRtd) ? "matches RTD" : "unconfirmed",
+                     (unsigned)Sbc_Cli_xInfo.u16DiagSafety2,
+                     (FALSE == Sbc_Cli_xInfo.bFccuDiagValid) ? "unreadable" :
+                     ((TRUE == Sbc_Cli_xInfo.bFccuPairFault) ? "pair fault" : "no pair fault"),
+                     (unsigned)Sbc_Cli_xInfo.bFccu1High, (unsigned)Sbc_Cli_xInfo.bFccu2High);
 }
 
 /*!
@@ -277,45 +280,32 @@ static void Sbc_Cli_ShowInfo(void)
  */
 static void Sbc_Cli_ShowReset(void)
 {
-    uint16 u16Flags = 0U;
-    uint8 u8Counter = 0U;
+    const char *pcAttribution;
 
     (void)Sbc_GetInfo(&Sbc_Cli_xInfo);
-
-    (void)CLI_Printf("MCU reset   : %s\r\n", Sbc_ResetCauseName(Sbc_Cli_xInfo.eResetCause));
-    (void)CLI_Printf("Reset raw   : 0x%08lX\r\n", (unsigned long)Mcu_GetResetRawValue());
-    (void)CLI_Printf("FS RSTB_EVT : %u \r\n", (uint8)Sbc_Cli_xInfo.bRSTBEvent);
-    (void)CLI_Printf("FS EXT_RSTB : %u\r\n", (uint8)Sbc_Cli_xInfo.bExtRSTB);
-
-    if (E_OK == Sbc_ReadReg(TRUE, SBC_FS26_FS_GRL_FLAGS_ADDR, &u16Flags))
+    switch (Sbc_Cli_xInfo.eRstbAttribution)
     {
-        (void)CLI_Printf("GRL flags   : 0x%04X (BIST %u OVUV %u IO %u WD %u COM %u)\r\n",
-                         (unsigned)u16Flags,
-                         (unsigned)((u16Flags & SBC_FS26_FS_FS_BIST_G_MASK) >> SBC_FS26_FS_FS_BIST_G_SHIFT),
-                         (unsigned)((u16Flags & SBC_FS26_FS_FS_REG_OVUV_G_MASK) >> SBC_FS26_FS_FS_REG_OVUV_G_SHIFT),
-                         (unsigned)((u16Flags & SBC_FS26_FS_FS_IO_G_MASK) >> SBC_FS26_FS_FS_IO_G_SHIFT),
-                         (unsigned)((u16Flags & SBC_FS26_FS_FS_WD_G_MASK) >> SBC_FS26_FS_FS_WD_G_SHIFT),
-                         (unsigned)((u16Flags & SBC_FS26_FS_FS_COM_G_MASK) >> SBC_FS26_FS_FS_COM_G_SHIFT));
+        case SBC_RSTB_ATTRIBUTED:     pcAttribution = "RGM/SPI match"; break;
+        case SBC_RSTB_NOT_ATTRIBUTED: pcAttribution = "no FS26 evidence"; break;
+        default:                      pcAttribution = "undetermined"; break;
     }
 
-    if (E_OK == Sbc_GetFaultCounter(&u8Counter))
-    {
-        (void)CLI_Printf("Fault count : %u (limit %u)\r\n",
-                         (unsigned)u8Counter,
-                         (unsigned)SBC_FAULT_COUNTER_LIMIT);
-    }
-
-    if (SBC_RESET_PIN_RSTB == Sbc_Cli_xInfo.eResetCause)
-    {
-        (void)CLI_Printf("=> MCU was reset by the RSTB pin (FS26)\r\n");
-    }
-    else
-    {
-        (void)CLI_Printf("=> NOT an RSTB reset (cause: %s)\r\n",
-                         Sbc_ResetCauseName(Sbc_Cli_xInfo.eResetCause));
-    }
-
-    (void)CLI_Printf("(sampled at boot, cleared after; 'sbc reset clear' now)\r\n");
+    (void)CLI_Printf("MCU reset   : %s (0x%08lX)\r\n",
+                     Sbc_ResetCauseName(Sbc_Cli_xInfo.eResetCause),
+                     (unsigned long)Sbc_Cli_xInfo.u32McuResetRaw);
+    (void)CLI_Printf("FS26 reset  : %s\r\n", pcAttribution);
+    (void)CLI_Printf("Boot IOS    : 0x%04X (RSTB_EVT %u EXT_RSTB %u, read %s, clear %s)\r\n",
+                     (unsigned)Sbc_Cli_xInfo.u16BootSafeIos1,
+                     (unsigned)Sbc_Cli_xInfo.bRSTBEvent, (unsigned)Sbc_Cli_xInfo.bExtRSTB,
+                     Sbc_Cli_ResultName(Sbc_Cli_xInfo.eBootResetReadResult),
+                     Sbc_Cli_ResultName(Sbc_Cli_xInfo.eBootResetClearResult));
+    (void)CLI_Printf("Boot flags  : GRL 0x%04X DIAG1 0x%04X DIAG2 0x%04X OVUV 0x%04X (%s)\r\n",
+                     (unsigned)Sbc_Cli_xInfo.u16BootGrlFlags, (unsigned)Sbc_Cli_xInfo.u16BootDiagSafety1,
+                     (unsigned)Sbc_Cli_xInfo.u16BootDiagSafety2, (unsigned)Sbc_Cli_xInfo.u16BootOvuvStatus,
+                     Sbc_Cli_ResultName(Sbc_Cli_xInfo.eBootDiagnosticsResult));
+    (void)CLI_Printf("Warm resets : %u (%s, limit %u)\r\n",
+                     (unsigned)Sbc_Cli_xInfo.u16McuResetCount,
+                     Sbc_Cli_ResultName(Sbc_Cli_xInfo.eMcuResetCountResult), (unsigned)SBC_MCU_RESET_LIMIT);
 }
 
 /*!
@@ -341,12 +331,16 @@ static void Sbc_Cli_ShowStatus(void)
     (void)CLI_Printf("TSD streak  : %lu\r\n", (unsigned long)Sbc_Cli_xInfo.u32TsdStreak);
     (void)CLI_Printf("Fault count : %u (limit %u)\r\n",
                      (unsigned)Sbc_Cli_xInfo.u8FaultCounter,
-                     (unsigned)SBC_FAULT_COUNTER_LIMIT);
-    (void)CLI_Printf("Alarms      : rail=%u crc=%u tsd=%u fc=%u\r\n",
-                     (unsigned)Sbc_Cli_xInfo.bRailAlarm,
-                     (unsigned)Sbc_Cli_xInfo.bCrcAlarm,
-                     (unsigned)Sbc_Cli_xInfo.bTsdAlarm,
-                     (unsigned)Sbc_Cli_xInfo.bFaultLimitReached);
+                     (unsigned)Sbc_Cli_xInfo.u8FaultCounterLimit);
+    (void)CLI_Printf("Fault cfg   : 0x%04X (%s)\r\n", (unsigned)Sbc_Cli_xInfo.u16Fssm,
+                     (TRUE == Sbc_Cli_xInfo.bFaultConfigMatchesRtd) ? "matches RTD" : "unconfirmed");
+    (void)CLI_Printf("Alarms      : diag=%u crc=%u shutdown=0x%02X\r\n",
+                     (unsigned)Sbc_Cli_xInfo.bSafetyDiagAlarm,
+                     (unsigned)Sbc_Cli_xInfo.bCrcAlarm, (unsigned)Sbc_Cli_xInfo.u8ShutdownRequests);
+    (void)CLI_Printf("FS0B reason : GRL 0x%04X DIAG1 0x%04X DIAG2 0x%04X OVUV 0x%04X (%s)\r\n",
+                     (unsigned)Sbc_Cli_xInfo.u16Fs0bGrlFlags, (unsigned)Sbc_Cli_xInfo.u16Fs0bDiagSafety1,
+                     (unsigned)Sbc_Cli_xInfo.u16Fs0bDiagSafety2, (unsigned)Sbc_Cli_xInfo.u16Fs0bOvuvStatus,
+                     (TRUE == Sbc_Cli_xInfo.bFs0bReasonValid) ? "captured" : "unavailable");
     (void)CLI_Printf("Path checks : rstb=%u/%u fs0b=%u/%u\r\n",
                      (unsigned)Sbc_Cli_xInfo.bRstbPathChecked,
                      (unsigned)Sbc_Cli_xInfo.bRstbPathOk,
@@ -432,19 +426,11 @@ static void Sbc_Cli_Watchdog(const char *pcArg)
     }
     else if (true == Cli_IsPrefix("init", pcArg))
     {
-        if (TRUE == SBC_WDG_SERVABLE)
-        {
-            eResult = Sbc_CloseInitFs();
-            (void)CLI_Printf("InitDevice  : %s\r\n", Sbc_Cli_ResultName(eResult));
-        }
-        else
-        {
-            /* Enabling a window shorter than the task period opens a reset loop. */
-            (void)CLI_Printf("Refused: window %u ms, task %u ms\r\n",
-                             (unsigned)SBC_WDG_WINDOW_MS,
-                             (unsigned)SBC_WDG_SERVICE_PERIOD_MS);
-            (void)CLI_Printf("Enlarge FS_WDW_PERIOD first.\r\n");
-        }
+        eResult = Sbc_CloseInitFs();
+        (void)Sbc_GetInfo(&Sbc_Cli_xInfo);
+        (void)CLI_Printf("InitDevice  : %s (RTD window %u ms, service %s)\r\n",
+                         Sbc_Cli_ResultName(eResult), (unsigned)Sbc_Cli_xInfo.u16WdgWindowMs,
+                         (TRUE == Sbc_Cli_xInfo.bWatchdogServiceable) ? "configured" : "unavailable");
     }
     else
     {
@@ -466,9 +452,10 @@ static void Sbc_Cli_Fault(void)
 
     if (E_OK == Sbc_GetFaultCounter(&u8Counter))
     {
+        (void)Sbc_GetInfo(&Sbc_Cli_xInfo);
         (void)CLI_Printf("FaultCount  : %u (limit %u)\r\n",
                          (unsigned)u8Counter,
-                         (unsigned)SBC_FAULT_COUNTER_LIMIT);
+                         (unsigned)Sbc_Cli_xInfo.u8FaultCounterLimit);
     }
     else
     {
