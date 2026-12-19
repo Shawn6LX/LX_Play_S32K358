@@ -13,9 +13,7 @@ static void OSTask_10ms(void *pvParameters)
     (void)pvParameters;
     while(1)
     {
-#if (STD_ON == SBC_MODULE_ENABLE)
         Sbc_MainFunction();
-#endif
         UART_MainFunction();
         CLI_MainFunction();
         Spi_MainFunction_Handling();

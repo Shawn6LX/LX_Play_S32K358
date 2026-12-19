@@ -163,7 +163,7 @@ extern "C"{
 /**
 * @brief   Enable sequence to exit DEBUG MODE by software
 */
-#define SBC_FS26_EXIT_DBG_MODE_ENABLED      (STD_OFF)
+#define SBC_FS26_EXIT_DBG_MODE_ENABLED      (STD_ON)
 /**
 * @brief   Enable sequence to Close INIT FS state by software
 */
@@ -179,7 +179,7 @@ extern "C"{
 /**
 * @brief   OsIf counter type used in timeout
 */
-#define SBC_FS26_TIMEOUT_OSIF_COUNTER_TYPE           (OSIF_COUNTER_SYSTEM)
+#define SBC_FS26_TIMEOUT_OSIF_COUNTER_TYPE           (OSIF_COUNTER_DUMMY)
 
 /**
 * @brief   SPI level - synchronous transmit.
@@ -187,19 +187,9 @@ extern "C"{
 #define SBC_FS26_SPI_LEVEL_DELIVERED        (SPI_LEVEL_DELIVERED)
 
 /**
-* @brief   Spi Async Transmit used
+* @brief   Spi Sync Transmit used
 */
-#define SBC_FS26_ASYNC_TRANSMIT
-/**
-* @brief Number of queue elements.
-*/
-#define SBC_FS26_QUEUE_LEN              (16U)
-
-/**
- * @brief Maximum time allowed for an asynchronous SPI transmission to complete before a timeout is reported.
- * @details Applies only when a read or write operation must finish before execution can proceed.
- */
-#define SBC_FS26_ASYNC_TIMEOUT_U32      ((uint32)1000U)
+#define SBC_FS26_SYNC_TRANSMIT
 /**
 * @brief   SPI use.
 */

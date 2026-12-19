@@ -11,9 +11,8 @@
 /**
 *   @file       sbc_cli.h
 *   @brief      Debug console for the FS26 SBC.
-*   @details    The commands are a thin shell around the RTD CDD_Sbc_fs26 API and
-*               around the supervision module in sbc.c. Nothing here shifts frames
-*               or computes a CRC by hand: the driver owns the protocol.
+*   @details    The console reads the SBC initialization result and accesses
+*               the device through the RTD CDD_Sbc_fs26 API.
 *   @author     Shawn.Liu
 *   @version    V2.0
 *   @date       2026-12-14

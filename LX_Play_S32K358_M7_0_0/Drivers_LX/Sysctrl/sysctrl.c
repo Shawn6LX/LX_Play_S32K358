@@ -141,8 +141,7 @@ static void Sysctrl_Com_Init(void)
  * @details     Integration Manual chapter 4.1 ordering: Mcu, Platform, Port, Mcl
  *              and Spi are already initialized when this function runs, the SBC
  *              driver comes last.
- *              Sbc_Init() also reads the identification and the fail-safe flags and
- *              closes the INIT_FS window when SBC_INIT_DEVICE is STD_ON.
+ *              The RTD-based SBC initialization brings the device to NORMAL_FS.
  *
  * @param[in]   void
  * @param[out]  void

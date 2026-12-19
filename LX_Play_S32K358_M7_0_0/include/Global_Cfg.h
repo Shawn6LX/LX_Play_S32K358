@@ -34,6 +34,7 @@ extern "C" {
 #include "task.h"
 #include "CDD_Rm.h"
 #include "CDD_Uart.h"
+#include "CDD_Sbc_fs26.h"
 /* ----- User Inclusions ----- */
 #include "sysctrl.h"
 #include "ostask.h"

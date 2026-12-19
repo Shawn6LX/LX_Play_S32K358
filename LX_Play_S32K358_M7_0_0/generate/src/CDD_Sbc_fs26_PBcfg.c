@@ -163,7 +163,7 @@ static const Sbc_fs26_InitConfigType sbcInitConfig =
     },
     /* FS_WDW_DURATION register */
     {
-        SBC_FS26_FS_WDW_PERIOD_12MS,
+        SBC_FS26_FS_WDW_PERIOD_INFINITE,
         SBC_FS26_FS_WDW_DC_62C_37O,
         SBC_FS26_FS_WDW_RECOVERY_64MS
     },
