@@ -155,18 +155,6 @@ static const Sbc_fs26_InitConfigType sbcInitConfig =
         SBC_FS26_FS_VMON_TRK1_OV_FS_REACTION_RSTB_FS0B,
         SBC_FS26_FS_VMON_TRK1_UV_FS_REACTION_FS0B
     },
-    /* FS_I_WD_CFG register */
-    {
-        SBC_FS26_FS_WD_ERR_LIMIT_6,
-        SBC_FS26_FS_WD_RFR_LIMIT_1,
-        SBC_FS26_FS_WD_FS_REACTION_RSTB_FS0B
-    },
-    /* FS_WDW_DURATION register */
-    {
-        SBC_FS26_FS_WDW_PERIOD_INFINITE,
-        SBC_FS26_FS_WDW_DC_62C_37O,
-        SBC_FS26_FS_WDW_RECOVERY_64MS
-    },
     /* FS_I_SAFE_INPUTS register */
     {
         SBC_FS26_FS_FCCU_CFG_PAIR,
@@ -248,7 +236,7 @@ const Sbc_fs26_ConfigType Sbc_fs26_xConfigPredefined =
 #endif /* STD_OFF == SBC_FS26_DISABLE_DEM_ERROR_REPORT */
     NULL_PTR,
     NULL_PTR,
-    NULL_PTR
+    &Sbc_WdgRefresh_ErrorNotification
 };
 
 #define SBC_FS26_STOP_SEC_CONFIG_DATA_UNSPECIFIED

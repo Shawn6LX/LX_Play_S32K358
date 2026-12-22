@@ -149,7 +149,7 @@ extern "C"{
 /**
 * @brief   External watchdog used.
 */
-#define SBC_FS26_EXTERNAL_WDG_USED          (STD_OFF)
+#define SBC_FS26_EXTERNAL_WDG_USED          (STD_ON)
 
 /**
 * @brief   Timeout duration. The unit of measurement is given by SbcTimeoutMethod

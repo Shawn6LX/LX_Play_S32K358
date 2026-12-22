@@ -33,6 +33,7 @@ static Sbc_InfoType Sbc_xInfo =
     .bFs0bLatched       = FALSE,
     .u16Fs0bGrlFlags    = 0U,
     .u16Fs0bReason      = 0U,
+    .bWdgFreshErr       = FALSE,   /* Flag: a watchdog refresh failed since boot (FALSE = OK). */
 };
 
 /*!
@@ -470,6 +471,28 @@ void Sbc_MainFunction(void)
     {
         Sbc_MainFunction_500ms();
         u16ElapsedMs = 0U;
+    }
+}
+
+
+/*!
+ * @brief       Watchdog refresh failure notification callback (registered in
+ *              CDD_Sbc_fs26_PBcfg.c, invoked by the FS26 driver after each
+ *              watchdog refresh attempt).
+ * @details     The FS26 driver reads back the FS_GRL_FLAGS register after
+ *              writing the watchdog answer and passes the raw value here.
+ *
+ * @param[in]   u16RegValue: Raw FS_GRL_FLAGS register value.
+ * @param[out]  void
+ *
+ * @return      void
+ */
+void Sbc_WdgRefresh_ErrorNotification(const uint16 u16RegValue)
+{
+    if ((u16RegValue & SBC_FS26_FS_FS_WD_G_MASK) == SBC_FS26_FS_FS_WD_G_BAD_REFRESH)
+    {
+        /* Latch the bad-refresh flag --> Error handler in Runnable task. */
+        Sbc_xInfo.bWdgFreshErr = TRUE;
     }
 }
 

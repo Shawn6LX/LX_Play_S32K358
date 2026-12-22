@@ -89,6 +89,7 @@ typedef struct
     boolean                 bFs0bLatched;       /* An FS0B assertion was detected since MCU startup. */
     uint16                  u16Fs0bGrlFlags;    /* FS_GRL_FLAGS. */
     uint16                  u16Fs0bReason;      /* FS0B Assert Reason from Register. */
+    boolean                 bWdgFreshErr;       /* Flag that watchdog refresh failed . */
 } Sbc_InfoType;
 
 /*!
