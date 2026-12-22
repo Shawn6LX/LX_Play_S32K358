@@ -24,9 +24,26 @@ extern "C" {
 
 #define SBC_CLI_REG_MAX (0x3FU)
 
+static const char * const apcInitStage[] =
+{
+    "IDLE", "DRIVER", "CHECK_FS0B", "ENTER_INIT_FS",
+    "DEVICE","RELEASE", "CHECK_NORMAL", "DONE"
+};
+
 static const char *Sbc_Cli_ResultName(Std_ReturnType eResult)
 {
     return (E_OK == eResult) ? "OK" : "FAIL";
+}
+
+static const char *Sbc_Cli_SigStateName(Sbc_SignalType eSigAttr)
+{
+    switch (eSigAttr)
+    {
+        case SBC_SIG_UNKNOWN:           return "Unknown";
+        case SBC_SIG_ASSERTED:          return "Asserted";
+        case SBC_SIG_NOT_ASSERTED:      return "Released";
+        default:                        return "Invalid";
+    }
 }
 
 /*!
@@ -113,7 +130,7 @@ static void Sbc_Cli_PrintRegister(boolean bIsFailSafe, uint8 u8Addr, const char 
 
     if (E_OK == Sbc_fs26_ReadRegister(bIsFailSafe, u8Addr, &xRx))
     {
-        (void)CLI_Printf("%-14s: 0x%04X\r\n", pcName, (unsigned)xRx.u16ReadData);
+        (void)CLI_Printf("%-14s: 0x%04X\r\n", pcName, xRx.u16ReadData);
     }
     else
     {
@@ -133,11 +150,6 @@ static void Sbc_Cli_PrintRegister(boolean bIsFailSafe, uint8 u8Addr, const char 
  */
 static void Sbc_Cli_ShowSummary(void)
 {
-    static const char * const apcInitStage[] =
-    {
-        "IDLE", "DRIVER", "ENTER_INIT_FS", "DEVICE", "CHECK_FS0B",
-        "RELEASE", "CHECK_NORMAL", "DONE"
-    };
     Sbc_InfoType xInfo;
     Sbc_ResultType xResult;
     Sbc_fs26_RxFrameType xRx = {0};
@@ -146,7 +158,7 @@ static void Sbc_Cli_ShowSummary(void)
 
     (void)Sbc_GetInfo(&xInfo);
     (void)Sbc_GetResult(&xResult);
-    if ((unsigned)xInfo.eInitStage < (sizeof(apcInitStage) / sizeof(apcInitStage[0])))
+    if (xInfo.eInitStage < (sizeof(apcInitStage) / sizeof(apcInitStage[0])))
     {
         pcStage = apcInitStage[xInfo.eInitStage];
     }
@@ -156,7 +168,7 @@ static void Sbc_Cli_ShowSummary(void)
     {
         (void)CLI_Printf("State       : %s (0x%04X)\r\n",
                          Sbc_Cli_StateName(xRx.u16ReadData),
-                         (unsigned)xRx.u16ReadData);
+                         xRx.u16ReadData);
         (void)CLI_Printf("Debug mode  : %s\r\n",
                          (0U != (xRx.u16ReadData & SBC_FS26_FS_DBG_MODE_MASK)) ? "yes" : "no");
     }
@@ -167,7 +179,7 @@ static void Sbc_Cli_ShowSummary(void)
 
     if (E_OK == Sbc_fs26_GetFaultErrorCounterValue(&u8FaultCounter))
     {
-        (void)CLI_Printf("Fault count : %u\r\n", (unsigned)u8FaultCounter);
+        (void)CLI_Printf("Fault count : %u\r\n", u8FaultCounter);
     }
     else
     {
@@ -183,9 +195,9 @@ static void Sbc_Cli_ShowInfo(void)
 
     if (E_OK == Sbc_fs26_ReadRegister(FALSE, SBC_FS26_M_DEVICEID_ADDR, &xRx))
     {
-        (void)CLI_Printf("DEV_ID      : 0x%02X\r\n", (unsigned)(xRx.u16ReadData & SBC_FS26_M_DEV_ID_MASK));
+        (void)CLI_Printf("DEV_ID      : 0x%02X\r\n", (xRx.u16ReadData & SBC_FS26_M_DEV_ID_MASK));
         (void)CLI_Printf("FAM_ID      : 0x%X\r\n",
-                         (unsigned)((xRx.u16ReadData & SBC_FS26_M_FAM_ID_MASK) >> SBC_FS26_M_FAM_ID_SHIFT));
+                         ((xRx.u16ReadData & SBC_FS26_M_FAM_ID_MASK) >> SBC_FS26_M_FAM_ID_SHIFT));
     }
     else
     {
@@ -206,13 +218,13 @@ static void Sbc_Cli_ShowFlags(void)
     if (E_OK == Sbc_fs26_ReadRegister(TRUE, SBC_FS26_FS_GRL_FLAGS_ADDR, &xRx))
     {
         u16Data = xRx.u16ReadData;
-        (void)CLI_Printf("FS_GRL_FLAGS  : 0x%04X\r\n", (unsigned)u16Data);
+        (void)CLI_Printf("FS_GRL_FLAGS  : 0x%04X\r\n", u16Data);
         (void)CLI_Printf("  BIST=%u OVUV=%u IO=%u WD=%u COM=%u\r\n",
-                         (unsigned)(0U != (u16Data & SBC_FS26_FS_FS_BIST_G_MASK)),
-                         (unsigned)(0U != (u16Data & SBC_FS26_FS_FS_REG_OVUV_G_MASK)),
-                         (unsigned)(0U != (u16Data & SBC_FS26_FS_FS_IO_G_MASK)),
-                         (unsigned)(0U != (u16Data & SBC_FS26_FS_FS_WD_G_MASK)),
-                         (unsigned)(0U != (u16Data & SBC_FS26_FS_FS_COM_G_MASK)));
+                         (0U != (u16Data & SBC_FS26_FS_FS_BIST_G_MASK)),
+                         (0U != (u16Data & SBC_FS26_FS_FS_REG_OVUV_G_MASK)),
+                         (0U != (u16Data & SBC_FS26_FS_FS_IO_G_MASK)),
+                         (0U != (u16Data & SBC_FS26_FS_FS_WD_G_MASK)),
+                         (0U != (u16Data & SBC_FS26_FS_FS_COM_G_MASK)));
     }
     else
     {
@@ -223,10 +235,10 @@ static void Sbc_Cli_ShowFlags(void)
     {
         u16Data = xRx.u16ReadData;
         (void)CLI_Printf("FS_SAFE_IOS_1 : 0x%04X (RSTB=%u FS0B=%u FS1B=%u)\r\n",
-                         (unsigned)u16Data,
-                         (unsigned)(0U != (u16Data & SBC_FS26_FS_RSTB_SNS_MASK)),
-                         (unsigned)(0U != (u16Data & SBC_FS26_FS_FS0B_SNS_MASK)),
-                         (unsigned)(0U != (u16Data & SBC_FS26_FS_FS1B_SNS_MASK)));
+                         u16Data,
+                         (0U != (u16Data & SBC_FS26_FS_RSTB_SNS_MASK)),
+                         (0U != (u16Data & SBC_FS26_FS_FS0B_SNS_MASK)),
+                         (0U != (u16Data & SBC_FS26_FS_FS1B_SNS_MASK)));
     }
     else
     {
@@ -237,9 +249,9 @@ static void Sbc_Cli_ShowFlags(void)
     {
         u16Data = xRx.u16ReadData;
         (void)CLI_Printf("FS_DIAG_SAFETY1: 0x%04X (ABIST1=%u LBIST=%u SPI_CRC=%u)\r\n",
-                         (unsigned)u16Data, (unsigned)(0U != (u16Data & SBC_FS26_FS_ABIST1_PASS_MASK)),
-                         (unsigned)(u16Data & SBC_FS26_FS_LBIST_STATUS_MASK),
-                         (unsigned)(0U != (u16Data & SBC_FS26_FS_SPI_FS_CRC_MASK)));
+                         u16Data, (0U != (u16Data & SBC_FS26_FS_ABIST1_PASS_MASK)),
+                         (u16Data & SBC_FS26_FS_LBIST_STATUS_MASK),
+                         (0U != (u16Data & SBC_FS26_FS_SPI_FS_CRC_MASK)));
     }
     else
     {
@@ -250,9 +262,9 @@ static void Sbc_Cli_ShowFlags(void)
     {
         u16Data = xRx.u16ReadData;
         (void)CLI_Printf("FS_DIAG_SAFETY2: 0x%04X (FCCU12 fault=%u, FCCU1/2=%u/%u)\r\n",
-                         (unsigned)u16Data, (unsigned)(0U != (u16Data & SBC_FS26_FS_FCCU12_MASK)),
-                         (unsigned)(0U != (u16Data & SBC_FS26_FS_FCCU1_RT_MASK)),
-                         (unsigned)(0U != (u16Data & SBC_FS26_FS_FCCU2_RT_MASK)));
+                         u16Data, (0U != (u16Data & SBC_FS26_FS_FCCU12_MASK)),
+                         (0U != (u16Data & SBC_FS26_FS_FCCU1_RT_MASK)),
+                         (0U != (u16Data & SBC_FS26_FS_FCCU2_RT_MASK)));
     }
     else
     {
@@ -263,9 +275,9 @@ static void Sbc_Cli_ShowFlags(void)
     {
         u16Data = xRx.u16ReadData;
         (void)CLI_Printf("M_COM_FLG     : 0x%04X (req=%u clk=%u crc=%u)\r\n",
-                         (unsigned)u16Data, (unsigned)(0U != (u16Data & SBC_FS26_M_MSPI_REQ_I_MASK)),
-                         (unsigned)(0U != (u16Data & SBC_FS26_M_MSPI_CLK_I_MASK)),
-                         (unsigned)(0U != (u16Data & SBC_FS26_M_MSPI_CRC_I_MASK)));
+                         u16Data, (0U != (u16Data & SBC_FS26_M_MSPI_REQ_I_MASK)),
+                         (0U != (u16Data & SBC_FS26_M_MSPI_CLK_I_MASK)),
+                         (0U != (u16Data & SBC_FS26_M_MSPI_CRC_I_MASK)));
     }
     else
     {
@@ -279,7 +291,21 @@ static void Sbc_Cli_ShowFlags(void)
 
 static void Sbc_Cli_ShowStatus(void)
 {
+    Sbc_InfoType xInfo;
+    Sbc_ResultType xResult;
+
     Sbc_Cli_ShowSummary();
+
+    /* Display the 500 ms monitor snapshot before reading the live flags. */
+    (void)Sbc_GetInfo(&xInfo);
+    (void)Sbc_GetResult(&xResult);
+    (void)CLI_Printf("FS0B State: %s (latched=%u)\r\n", Sbc_Cli_SigStateName(xInfo.eFs0bAttr),
+                     xInfo.bFs0bLatched);
+    if (TRUE == xInfo.bFs0bLatched)
+    {
+        (void)CLI_Printf("FS0B Aserted reason : 0x%04X\r\n", xInfo.u16Fs0bReason);
+    }
+
     Sbc_Cli_ShowFlags();
 }
 
@@ -292,7 +318,7 @@ static void Sbc_Cli_Fault(void)
 
     if (E_OK == Sbc_fs26_GetFaultErrorCounterValue(&u8Counter))
     {
-        (void)CLI_Printf("FaultCount    : %u\r\n", (unsigned)u8Counter);
+        (void)CLI_Printf("FaultCount    : %u\r\n", u8Counter);
     }
     else
     {
@@ -304,7 +330,7 @@ static void Sbc_Cli_Fault(void)
         u8Limit = (uint8)((xRx.u16ReadData & SBC_FS26_FS_FLT_ERR_CNT_LIMIT_MASK) >>
                           SBC_FS26_FS_FLT_ERR_CNT_LIMIT_SHIFT);
         (void)CLI_Printf("FSSM          : 0x%04X (limit %u)\r\n",
-                         (unsigned)xRx.u16ReadData, (unsigned)au8FaultLimits[u8Limit]);
+                         xRx.u16ReadData, au8FaultLimits[u8Limit]);
     }
     else
     {
@@ -363,43 +389,36 @@ static void Sbc_Cli_ResetRead(void)
     Sbc_fs26_RxFrameType xRx = {0};
     Sbc_InfoType xInfo;
     Sbc_ResultType xResult;
-    const char *pcAttribution;
 
     (void)Sbc_GetInfo(&xInfo);
     (void)Sbc_GetResult(&xResult);
     (void)CLI_Printf("MCU boot reset: %s\r\n", Sbc_Cli_ResetName(xInfo.eMcuRstReason));
 
-    switch (xInfo.eRstbAttr)
-    {
-        case SBC_RSTB_ATTRIBUTED:     pcAttribution = "FS26 RSTB"; break;
-        case SBC_RSTB_NOT_ATTRIBUTED: pcAttribution = "no matching RSTB evidence"; break;
-        default:                    pcAttribution = "undetermined"; break;
-    }
     /* Show the captured register only if the startup read succeeded. */
     if (E_OK == xResult.eResetRead)
     {
         (void)CLI_Printf("Boot IOS1     : 0x%04X (RSTB_EVENT=%u EXT_RSTB=%u RSTB_DIAG=%u)\r\n",
-                         (unsigned)xInfo.u16BootSafeIos1,
-                         (unsigned)(0U != (xInfo.u16BootSafeIos1 & SBC_FS26_FS_RSTB_EVENT_MASK)),
-                         (unsigned)(0U != (xInfo.u16BootSafeIos1 & SBC_FS26_FS_EXT_RSTB_MASK)),
-                         (unsigned)(0U != (xInfo.u16BootSafeIos1 & SBC_FS26_FS_RSTB_DIAG_MASK)));
+                         xInfo.u16BootSafeIos1,
+                         (0U != (xInfo.u16BootSafeIos1 & SBC_FS26_FS_RSTB_EVENT_MASK)),
+                         (0U != (xInfo.u16BootSafeIos1 & SBC_FS26_FS_EXT_RSTB_MASK)),
+                         (0U != (xInfo.u16BootSafeIos1 & SBC_FS26_FS_RSTB_DIAG_MASK)));
     }
     else
     {
         (void)CLI_Printf("Boot IOS1     : read failed\r\n");
     }
-    (void)CLI_Printf("Reset source  : %s\r\n", pcAttribution);
+    (void)CLI_Printf("RSTB State    : %s\r\n", Sbc_Cli_SigStateName(xInfo.eRstbAttr));
     (void)CLI_Printf("Boot flag clear: %s\r\n", (E_OK == xResult.eResetRead) ?
-                     Sbc_Cli_ResultName(xResult.eResetClear) : "skipped");
+                     Sbc_Cli_ResultName(xResult.eRstbClear) : "skipped");
 
     /* Show FS_SAFE_IOS_1 in current runtime. */
     if (E_OK == Sbc_fs26_ReadRegister(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &xRx))
     {
         (void)CLI_Printf("Live IOS1     : 0x%04X (RSTB_EVENT=%u EXT_RSTB=%u RSTB_DIAG=%u)\r\n",
-                         (unsigned)xRx.u16ReadData,
-                         (unsigned)(0U != (xRx.u16ReadData & SBC_FS26_FS_RSTB_EVENT_MASK)),
-                         (unsigned)(0U != (xRx.u16ReadData & SBC_FS26_FS_EXT_RSTB_MASK)),
-                         (unsigned)(0U != (xRx.u16ReadData & SBC_FS26_FS_RSTB_DIAG_MASK)));
+                         xRx.u16ReadData,
+                         (0U != (xRx.u16ReadData & SBC_FS26_FS_RSTB_EVENT_MASK)),
+                         (0U != (xRx.u16ReadData & SBC_FS26_FS_EXT_RSTB_MASK)),
+                         (0U != (xRx.u16ReadData & SBC_FS26_FS_RSTB_DIAG_MASK)));
     }
     else
     {
@@ -485,7 +504,7 @@ static void Sbc_Cli_Register(const char *pcArgs, boolean bWrite)
         }
 
         (void)CLI_Printf("%s[0x%02X] <- 0x%04X: %s\r\n",
-                         (TRUE == bIsFailSafe) ? "FS" : "M", (unsigned)u32Addr, (unsigned)u32Val,
+                         (TRUE == bIsFailSafe) ? "FS" : "M", u32Addr, u32Val,
                          Sbc_Cli_ResultName(Sbc_fs26_WriteRegister(bIsFailSafe, (uint8)u32Addr,
                                                                   (uint16)u32Val)));
 #endif
@@ -495,7 +514,7 @@ static void Sbc_Cli_Register(const char *pcArgs, boolean bWrite)
     if (E_OK == Sbc_fs26_ReadRegister(bIsFailSafe, (uint8)u32Addr, &xRx))
     {
         (void)CLI_Printf("%s[0x%02X] = 0x%04X\r\n", (TRUE == bIsFailSafe) ? "FS" : "M",
-                         (unsigned)u32Addr, (unsigned)xRx.u16ReadData);
+                         u32Addr, xRx.u16ReadData);
     }
     else
     {
@@ -633,10 +652,10 @@ static void Sbc_Cli_Wakeup(const char *pcArgs)
     if (E_OK == Sbc_fs26_GetWakeup(bClear, &xReason))
     {
         (void)CLI_Printf("Wake-up       : wk1=%u wk2=%u gpio1=%u gpio2=%u ldt=%u\r\n",
-                         (unsigned)xReason.bWk1Flag, (unsigned)xReason.bWk2Flag,
-                         (unsigned)xReason.bGpio1Flag, (unsigned)xReason.bGpio2Flag,
-                         (unsigned)xReason.bLdtFlag);
-        (void)CLI_Printf("Event         : 0x%02X%s\r\n", (unsigned)xReason.u8WuEvent,
+                         xReason.bWk1Flag, xReason.bWk2Flag,
+                         xReason.bGpio1Flag, xReason.bGpio2Flag,
+                         xReason.bLdtFlag);
+        (void)CLI_Printf("Event         : 0x%02X%s\r\n", xReason.u8WuEvent,
                          (TRUE == bClear) ? " (cleared)" : "");
     }
     else
@@ -653,8 +672,8 @@ static void Sbc_Cli_Version(void)
 
     Sbc_fs26_GetVersionInfo(&xVersion);
     (void)CLI_Printf("Driver        : %u.%u.%u (vendor %u)\r\n",
-                     (unsigned)xVersion.sw_major_version, (unsigned)xVersion.sw_minor_version,
-                     (unsigned)xVersion.sw_patch_version, (unsigned)xVersion.vendorID);
+                     xVersion.sw_major_version, xVersion.sw_minor_version,
+                     xVersion.sw_patch_version, xVersion.vendorID);
 }
 #endif
 

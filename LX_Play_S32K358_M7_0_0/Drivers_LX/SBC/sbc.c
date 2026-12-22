@@ -18,29 +18,111 @@
 /*==================================================================================================
 *                                 LOCAL CONSTANTS OR VARIABLES
 ==================================================================================================*/
-/* Initialization-time device information and saved reset evidence. */
+/*!
+ * @brief   Device information and saved startup and runtime diagnostic evidence.
+ */
 static Sbc_InfoType Sbc_xInfo =
 {
-    .eInitStage     = SBC_INIT_IDLE,
-    .u16FsStates    = 0x0U,
-    .u8FaultCounter = 0xFFU,
-    .eMcuRstReason  = MCU_RESET_UNDEFINED,
-    .u16BootSafeIos1 = 0U,
-    .eRstbAttr      = SBC_RSTB_UNDETERMINED,
+    .eInitStage         = SBC_INIT_IDLE,
+    .u16FsStates        = 0x0U,
+    .u8FaultCounter     = 0xFFU,
+    .eMcuRstReason      = MCU_RESET_UNDEFINED,
+    .u16BootSafeIos1    = 0U,
+    .eRstbAttr          = SBC_SIG_UNKNOWN,
+    .eFs0bAttr          = SBC_SIG_UNKNOWN,
+    .bFs0bLatched       = FALSE,
+    .u16Fs0bGrlFlags    = 0U,
+    .u16Fs0bReason      = 0U,
 };
 
-/* Results of the initialization and startup diagnostic operations. */
+/*!
+ * @brief   Results of the startup and runtime diagnostic operations.
+ */
 static Sbc_ResultType Sbc_xResult =
 {
-    .eSbcInit   = E_NOT_OK,
-    .eStateRead = E_NOT_OK,
-    .eFaultRead = E_NOT_OK,
-    .eResetRead = E_NOT_OK,
-    .eResetClear = E_NOT_OK,
+    .eSbcInit       = E_NOT_OK,
+    .eStateRead     = E_NOT_OK,
+    .eFaultRead     = E_NOT_OK,
+    .eResetRead     = E_NOT_OK,
+    .eRstbClear    = E_NOT_OK,
 };
 /*==================================================================================================
 *                                         LOCAL FUNCTIONS
 ==================================================================================================*/
+/*!
+ * @brief       Clear the latched RSTB event flags by W1C(write one to clear).
+ * @details     Clears FS_SAFE_IOS_1 RSTB_EVENT / EXT_RSTB only when observed set,
+ *              retaining the other diagnostics, and verifies the write by readback.
+ *
+ * @param[in]   u16PreSafeIos1: FS_SAFE_IOS_1 snapshot taken before clearing.
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_RSTB_W1C(uint16 u16PreSafeIos1)
+{
+    Std_ReturnType eResult;
+    uint16 u16ClearMask;
+    uint16 u16NewSafeIos1;
+
+    u16ClearMask = u16PreSafeIos1 & (SBC_FS26_FS_RSTB_EVENT_MASK | SBC_FS26_FS_EXT_RSTB_MASK);
+
+    Sbc_xResult.eRstbClear = E_OK;
+    if (0U != u16ClearMask)
+    {
+        /* Clear only observed events, retain diagnostics. */
+        Sbc_xResult.eRstbClear = Sbc_fs26_WriteRegister(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR,
+                                                             u16ClearMask);
+        if (E_OK == Sbc_xResult.eRstbClear)
+        {
+            /* Double confirm whether Clear has been commited to SBC.  */
+            eResult = Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16NewSafeIos1);
+            if ((E_OK == eResult) && (0U != (u16NewSafeIos1 & u16ClearMask)))
+            {
+                Sbc_xResult.eRstbClear = E_NOT_OK;
+            }
+        }
+    }
+}
+
+/*!
+ * @brief       Clear the latched FS0B short diagnostic by W1C(write one to clear).
+ * @details     Clears FS_SAFE_IOS_1 FS0B_DIAG only when observed set, after the
+ *              assertion reason has been captured, so a later short is detected
+ *              again. Verifies the write by readback.
+ *
+ * @param[in]   u16PreSafeIos1: FS_SAFE_IOS_1 snapshot taken before clearing.
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_FS0B_W1C(uint16 u16PreSafeIos1)
+{
+    Std_ReturnType eResult;
+    uint16 u16ClearMask;
+    uint16 u16NewSafeIos1;
+
+    /* Only the FS0B short latch, and only when it is set. */
+    u16ClearMask = u16PreSafeIos1 & SBC_FS26_FS_FS0B_DIAG_MASK;
+
+    Sbc_xResult.eFs0bClear = E_OK;
+    if (0U != u16ClearMask)
+    {
+        /* Clear the observed latch, retain the other diagnostics. */
+        Sbc_xResult.eFs0bClear = Sbc_fs26_WriteRegister(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR,
+                                                        u16ClearMask);
+        if (E_OK == Sbc_xResult.eFs0bClear)
+        {
+            /* Double confirm whether Clear has been committed to the SBC. */
+            eResult = Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16NewSafeIos1);
+            if ((E_OK == eResult) && (0U != (u16NewSafeIos1 & u16ClearMask)))
+            {
+                Sbc_xResult.eFs0bClear = E_NOT_OK;
+            }
+        }
+    }
+}
+
 /*!
  * @brief       Determine whether the MCU reset was caused by the FS26 RSTB output.
  * @details     SSR-SbcMon-001. Correlates the MCU reset reason with FS_SAFE_IOS_1
@@ -52,54 +134,141 @@ static Sbc_ResultType Sbc_xResult =
  *
  * @return      void
  */
-static void Sbc_CheckResetReason(void)
+static void Sbc_Check_RSTB(void)
 {
-    Sbc_fs26_RxFrameType rxState = {0};
-    Std_ReturnType eResult;
-    uint16 u16ClearMask;
-
-    Sbc_xResult.eResetRead = Sbc_fs26_ReadRegister(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &rxState);
+    Sbc_xResult.eResetRead = Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_SAFE_IOS_1_ADDR,
+                                                   &Sbc_xInfo.u16BootSafeIos1);
     if (E_OK != Sbc_xResult.eResetRead)
     {
         return;
     }
 
-    Sbc_xInfo.u16BootSafeIos1 = rxState.u16ReadData;
-
     /* Correlate the MCU external reset reason with the FS26 RSTB event. */
     if ((MCU_F_EXR_RESET == Sbc_xInfo.eMcuRstReason) &&
         (0U != (Sbc_xInfo.u16BootSafeIos1 & SBC_FS26_FS_RSTB_EVENT_MASK)))
     {
-        Sbc_xInfo.eRstbAttr = SBC_RSTB_ATTRIBUTED;
+        Sbc_xInfo.eRstbAttr = SBC_SIG_ASSERTED;
+        Sbc_RSTB_W1C(Sbc_xInfo.u16BootSafeIos1);
     }
     else if ((MCU_NO_RESET_REASON != Sbc_xInfo.eMcuRstReason) &&
              (MCU_RESET_UNDEFINED != Sbc_xInfo.eMcuRstReason) &&
              (MCU_MULTIPLE_RESET_REASON != Sbc_xInfo.eMcuRstReason))
     {
-        Sbc_xInfo.eRstbAttr = SBC_RSTB_NOT_ATTRIBUTED;
+        Sbc_xInfo.eRstbAttr = SBC_SIG_NOT_ASSERTED;
     }
     else
     {
-        Sbc_xInfo.eRstbAttr = SBC_RSTB_UNDETERMINED;
+        Sbc_xInfo.eRstbAttr = SBC_SIG_UNKNOWN;
+    }
+}
+
+/*!
+ * @brief       Capture the fail-safe diagnostics behind an FS0B assertion.
+ * @details     SSR-SbcMon-002. Reads FS_GRL_FLAGS, FS_STATES and FS_SAFE_IOS_1 and
+ *              accumulates the matching SBC_FS0B_REASON_* bits into
+ *              Sbc_xInfo.u16Fs0bReason, so evidence survives even when the source
+ *              flags clear between samples.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_FS0B_ReadReason(void)
+{
+    uint16 u16FsGrlFlags = 0U;
+    uint16 u16FsStates = 0U;
+    uint16 u16FsIos1 = 0U;
+    uint16 reason = SBC_FS0B_REASON_NONE;
+
+    /* Gather state/reason from Register: FS_GRL_FLAGS */
+    if(E_OK == Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_GRL_FLAGS_ADDR, &u16FsGrlFlags))
+    {
+        Sbc_xInfo.u16Fs0bGrlFlags = u16FsGrlFlags;
+        if ((u16FsGrlFlags & SBC_FS26_FS_FS_COM_G_MASK) == SBC_FS26_FS_FS_COM_G_FAILURE)
+        {
+            reason |= SBC_FS0B_REASON_SPI_COMM;
+        }
+        if ((u16FsGrlFlags & SBC_FS26_FS_FS_WD_G_MASK) == SBC_FS26_FS_FS_WD_G_BAD_REFRESH)
+        {
+            reason |= SBC_FS0B_REASON_WATCHDOG;
+        }
+        if ((u16FsGrlFlags & SBC_FS26_FS_FS_IO_G_MASK) == SBC_FS26_FS_FS_IO_G_FAILURE)
+        {
+            reason |= SBC_FS0B_REASON_SAFE_IO;
+        }
+        if ((u16FsGrlFlags & SBC_FS26_FS_FS_REG_OVUV_G_MASK) == SBC_FS26_FS_FS_REG_OVUV_G_FAILURE)
+        {
+            reason |= SBC_FS0B_REASON_REG_OVUV;
+        }
+    }
+    /* Gather state/reason from Register: FS_STATES */
+    if(E_OK == Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_STATES_ADDR, &u16FsStates))
+    {
+        if ((u16FsStates & SBC_FS26_FS_REG_CORRUPT_MASK) == SBC_FS26_FS_REG_CORRUPT_ERROR)
+        {
+            reason |= SBC_FS0B_REASON_REG_CORRUPT;
+        }
+        if ((u16FsStates & SBC_FS26_FS_OTP_CORRUPT_MASK) == SBC_FS26_FS_OTP_CORRUPT_ERROR)
+        {
+            reason |= SBC_FS0B_REASON_OTP_CORRUPT;
+        }
+        if ((u16FsStates & SBC_FS26_FS_DBG_MODE_MASK) == SBC_FS26_FS_DBG_MODE_DEBUG)
+        {
+            reason |= SBC_FS0B_REASON_DEBUG_MODE;
+        }
+    }
+    /* Gather state/reason from Register: FS_SAFE_IOS_1 */
+    if(E_OK == Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16FsIos1))
+    {
+        if ((u16FsIos1 & SBC_FS26_FS_FS0B_DIAG_MASK) == SBC_FS26_FS_FS0B_DIAG_SHORT)
+        {
+            reason |= SBC_FS0B_REASON_FS0B_SHORT;
+        }
     }
 
-    /* Clear Reset Event flags (W1C).  */
-    u16ClearMask = Sbc_xInfo.u16BootSafeIos1 & (SBC_FS26_FS_RSTB_EVENT_MASK | SBC_FS26_FS_EXT_RSTB_MASK);
-    Sbc_xResult.eResetClear = E_OK;
-    if (0U != u16ClearMask)
+    Sbc_xInfo.u16Fs0bReason |= reason;
+}
+
+/*!
+ * @brief       Sample the FS0B pad level and record an assertion.
+ * @details     SSR-SbcMon-002. Reads FS_SAFE_IOS_1 and, when the active-low FS0B pad
+ *              is asserted, latches the event, captures the reason and clears the
+ *              short diagnostic. A failed read marks the level as unknown.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_Check_FS0B(void)
+{
+    uint16 u16SafeIos1;
+
+    /* The RTD driver must be initialized, even if device initialization failed. */
+    if (SBC_INIT_ENTER_INIT_FS > Sbc_xInfo.eInitStage)
     {
-        /* Clear only observed events, retain diagnostics. */
-        Sbc_xResult.eResetClear = Sbc_fs26_WriteRegister(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR,
-                                                             u16ClearMask);
-        if (E_OK == Sbc_xResult.eResetClear)
-        {
-            /* Double confirm whether Clear has been commited to SBC.  */
-            eResult = Sbc_fs26_ReadRegister(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &rxState);
-            if ((E_OK == eResult) && (0U != (rxState.u16ReadData & u16ClearMask)))
-            {
-                Sbc_xResult.eResetClear = E_NOT_OK;
-            }
-        }
+        return;
+    }
+
+    if (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16SafeIos1))
+    {
+        Sbc_xInfo.eFs0bAttr = SBC_SIG_UNKNOWN;
+        return;
+    }
+
+    /* FS0B is active low. FS0B_SNS reports the actual pad level. */
+    if(SBC_FS26_FS_FS0B_SNS_LOW == (u16SafeIos1 & SBC_FS26_FS_FS0B_SNS_MASK))
+    {
+        Sbc_xInfo.eFs0bAttr = SBC_SIG_ASSERTED;
+        Sbc_xInfo.bFs0bLatched = TRUE;
+        Sbc_FS0B_ReadReason();
+        // CAN Report
+        Sbc_FS0B_W1C(u16SafeIos1);
+    }
+    else
+    {
+        Sbc_xInfo.eFs0bAttr = SBC_SIG_NOT_ASSERTED;
     }
 }
 
@@ -157,7 +326,9 @@ static void Sbc_MainFunction_100ms(void)
 /*!
  * @brief       Monitor the FS0B signal every 500 ms.
  * @details     SSR-SbcMon-002: Check the FS0B status, read the reason via SPI
- *              when FS0B is asserted, and report it over CAN within 1000 ms.
+ *              when FS0B is asserted, and retain the diagnostic evidence.
+ *              The CAN application shall report the captured reason within
+ *              1000 ms of FS0B assertion.
  *
  * @param[in]   void
  * @param[out]  void
@@ -166,6 +337,7 @@ static void Sbc_MainFunction_100ms(void)
  */
 static void Sbc_MainFunction_500ms(void)
 {
+    Sbc_Check_FS0B();
 }
 /*==================================================================================================
 *                                        GLOBAL FUNCTIONS
@@ -183,9 +355,9 @@ static void Sbc_MainFunction_500ms(void)
  */
 void Sbc_Init(void)
 {
-    Sbc_fs26_RxFrameType rxState = {0};
     Std_ReturnType eResult;
     uint16 u16FsState;
+    uint16 u16RegFsSt;
 
     /* Preserve the startup result and prevent repeated CDD initialization. */
     if (SBC_INIT_IDLE != Sbc_xInfo.eInitStage)
@@ -206,7 +378,8 @@ void Sbc_Init(void)
         return;
     }
 
-    Sbc_CheckResetReason();
+    Sbc_xInfo.eInitStage = SBC_INIT_CHECK_RESET;
+    Sbc_Check_RSTB();
 
     /* Open INIT_FS, including when only the MCU has been reset. */
     Sbc_xInfo.eInitStage = SBC_INIT_ENTER_INIT_FS;
@@ -225,19 +398,19 @@ void Sbc_Init(void)
     }
 
     Sbc_xInfo.eInitStage = SBC_INIT_CHECK_FS0B;
-    Sbc_xResult.eStateRead = Sbc_fs26_ReadRegister(TRUE, SBC_FS26_FS_STATES_ADDR, &rxState);
+    Sbc_xResult.eStateRead = Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_STATES_ADDR, &u16RegFsSt);
     if (E_OK != Sbc_xResult.eStateRead)
     {
         return;
     }
-    Sbc_xInfo.u16FsStates = rxState.u16ReadData;
-    u16FsState = rxState.u16ReadData & SBC_FS26_FS_FS_STATES_MASK;
+    Sbc_xInfo.u16FsStates = u16RegFsSt;
+    u16FsState = u16RegFsSt & SBC_FS26_FS_FS_STATES_MASK;
     Sbc_xResult.eFaultRead = Sbc_fs26_GetFaultErrorCounterValue(&Sbc_xInfo.u8FaultCounter);
     if ((E_OK != Sbc_xResult.eFaultRead) ||
         (0U != Sbc_xInfo.u8FaultCounter) ||
         ((SBC_FS26_FS_FS_STATES_FS0B_ASSERT != u16FsState) &&
          (SBC_FS26_FS_FS_STATES_NORMAL_FS != u16FsState)) ||
-        (0U != (rxState.u16ReadData & SBC_FS26_FS_DBG_MODE_MASK)))
+        (0U != (u16RegFsSt & SBC_FS26_FS_DBG_MODE_MASK)))
     {
         return;
     }
@@ -245,20 +418,20 @@ void Sbc_Init(void)
     Sbc_xInfo.eInitStage = SBC_INIT_RELEASE;
     eResult = Sbc_fs26_FsxbRelease(SBC_FS26_FS_FS0B);
 
-    Sbc_xResult.eStateRead = Sbc_fs26_ReadRegister(TRUE, SBC_FS26_FS_STATES_ADDR, &rxState);
+    Sbc_xResult.eStateRead = Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_STATES_ADDR, &u16RegFsSt);
     if (E_OK == Sbc_xResult.eStateRead)
     {
-        Sbc_xInfo.u16FsStates = rxState.u16ReadData;
+        Sbc_xInfo.u16FsStates = u16RegFsSt;
     }
     if (E_OK != eResult)
     {
         return;
     }
-    Sbc_xInfo.eInitStage = SBC_INIT_CHECK_NORMAL;
 
+    Sbc_xInfo.eInitStage = SBC_INIT_CHECK_NORMAL;
     if ((E_OK != Sbc_xResult.eStateRead) ||
-        (SBC_FS26_FS_FS_STATES_NORMAL_FS != (rxState.u16ReadData & SBC_FS26_FS_FS_STATES_MASK)) ||
-        (0U != (rxState.u16ReadData & SBC_FS26_FS_DBG_MODE_MASK)))
+        (SBC_FS26_FS_FS_STATES_NORMAL_FS != (u16RegFsSt & SBC_FS26_FS_FS_STATES_MASK)) ||
+        (0U != (u16RegFsSt & SBC_FS26_FS_DBG_MODE_MASK)))
     {
         return;
     }
@@ -301,10 +474,10 @@ void Sbc_MainFunction(void)
 }
 
 /*!
- * @brief       Copy the saved initialization-time device and reset information.
+ * @brief       Copy the saved startup and runtime monitoring information.
  *
  * @param[in]   void
- * @param[out]  pInfo: Destination for the startup information.
+ * @param[out]  pInfo: Destination for the SBC monitoring information.
  *
  * @return      E_OK:       Snapshot copied.
  *              E_NOT_OK:   Null destination pointer.
@@ -338,6 +511,57 @@ Std_ReturnType Sbc_GetResult(Sbc_ResultType *pResult)
     *pResult = Sbc_xResult;
 
     return E_OK;
+}
+
+/*!
+ * @brief       Read one FS26 register through the RTD CDD driver.
+ * @details     Wraps Sbc_fs26_ReadRegister for the main or the fail-safe register
+ *              map and, when the RTD is built in async transmit mode, waits for the
+ *              asynchronous transfer to complete. On failure the output is zeroed.
+ *
+ * @param[in]   regType: SBC_REG_MAIN for the main map, SBC_REG_FS for the fail-safe map.
+ * @param[in]   u8Address: register address.
+ * @param[out]  pValue: register content, zeroed on failure.
+ *
+ * @return      E_OK:       Register read.
+ *              E_NOT_OK:   Read failed or transfer still ongoing.
+ */
+Std_ReturnType Sbc_ReadRegister(Sbc_RegisterType regType, uint8 u8Address, uint16 *pValue)
+{
+    Std_ReturnType eResult;
+    Sbc_fs26_RxFrameType xRx = {0};
+
+#ifdef SBC_FS26_ASYNC_TRANSMIT
+    if (SBC_FS26_TRANS_ON_GOING == Sbc_fs26_GetAsyncTransmissionStatus())
+    {
+        return E_NOT_OK;
+    }
+#endif
+
+    if(regType == SBC_REG_MAIN)
+    {
+        eResult = Sbc_fs26_ReadRegister(FALSE, u8Address, &xRx);
+    }
+    else
+    {
+        eResult = Sbc_fs26_ReadRegister(TRUE, u8Address, &xRx);
+    }
+#ifdef SBC_FS26_ASYNC_TRANSMIT
+    if (E_OK == eResult)
+    {
+        eResult = Sbc_WaitAsyncDone();
+    }
+#endif
+    if(E_OK == eResult)
+    {
+        *pValue = xRx.u16ReadData;
+    }
+    else
+    {
+        *pValue = 0U;
+    }
+
+    return eResult;
 }
 
 /** @} */
