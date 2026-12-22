@@ -13,7 +13,6 @@ static void OSTask_10ms(void *pvParameters)
     (void)pvParameters;
     while(1)
     {
-        Sbc_MainFunction();
         UART_MainFunction();
         CLI_MainFunction();
         Spi_MainFunction_Handling();
@@ -40,25 +39,18 @@ static void OSTask_50ms(void *pvParameters)
         vTaskDelay(MTASK_DELAY_50_MS);
     }
 }
+#endif
 
 static void OSTask_100ms(void *pvParameters)
 {
     (void)pvParameters;
     while(1)
     {
-        // OLED_write_number(10, 12, Timer_Get_Counter(), 16, 0);
-        // if(Key_Is_Pressed(KEY_3_INDEX))
-        // {
-        //     LED_Set_Light(LED_PORT_GREEN, LED_LIGHT_ON);
-        // }
-        // else
-        // {
-        //     LED_Set_Light(LED_PORT_GREEN, LED_LIGHT_OFF);
-        // }
+        Sbc_MainFunction();
+
         vTaskDelay(MTASK_DELAY_100_MS);
     }
 }
-#endif
 
 static void OSTask_500ms(void *pvParameters)
 {
@@ -84,9 +76,9 @@ void OSTask_RTOS_Init(void)
      *    TaskHandle_t *pvCreatedTask           // 任务句柄（输出）
      * );
      */
-    xTaskCreate(OSTask_10ms,    "10ms_Task",    MTASK_STACK_2K ,  NULL,   8, NULL);
+    xTaskCreate(OSTask_10ms,    "10ms_Task",    MTASK_STACK_1K ,  NULL,   8, NULL);
     // xTaskCreate(OSTask_50ms,    "50ms_Task",    MTASK_STACK_1K ,  NULL,   6, NULL);
-    //xTaskCreate(OSTask_100ms,   "100ms_Task",   MTASK_STACK_2K ,  NULL,   4, NULL);
+    xTaskCreate(OSTask_100ms,   "100ms_Task",   MTASK_STACK_1K ,  NULL,   4, NULL);
     xTaskCreate(OSTask_500ms,   "500ms_Task",   MTASK_STACK_1K ,  NULL,   2, NULL);
 
     //LOG_PRINT_INFO("Initialization Complete. MCU Freq: %dMhz.", Delay_GetMcuFreq());

@@ -87,7 +87,7 @@ extern "C"{
 /**
 * @brief            Export the watchdog refresh checking callout function configured by the user.
 */
-extern void Sbc_WdgRefresh_ErrorNotification(const uint16 u16RegValue);
+extern void Sbc_WdgRefresh_Notification(const uint16 u16RegValue);
 
 #ifdef __cplusplus
 }

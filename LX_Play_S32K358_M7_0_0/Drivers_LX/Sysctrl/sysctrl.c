@@ -198,6 +198,8 @@ void Sysctrl_Init(void)
 
     Mcl_Init(NULL_PTR);
 
+    Gpt_Init(NULL_PTR);
+
     Rm_Init(NULL_PTR);
 
     Sysctrl_Com_Init();

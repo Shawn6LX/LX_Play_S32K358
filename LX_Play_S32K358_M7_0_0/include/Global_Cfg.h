@@ -21,6 +21,7 @@ extern "C" {
  * Included Files
  ******************************************************************************/
 /* ----- RTD Inclusions ----- */
+#include "Std_Types.h"
 #include "Mcu.h"
 #include "Platform.h"
 #include "OsIf.h"
@@ -35,6 +36,7 @@ extern "C" {
 #include "CDD_Rm.h"
 #include "CDD_Uart.h"
 #include "CDD_Sbc_fs26.h"
+#include "Wdg_43_fs26.h"
 /* ----- User Inclusions ----- */
 #include "sysctrl.h"
 #include "ostask.h"

@@ -8,11 +8,6 @@
  * @brief FS26 debug console using RTD CDD_Sbc_fs26.
  */
 #include "sbc_cli.h"
-#include "sbc.h"
-#include "cli.h"
-#include "CDD_Sbc_fs26.h"
-#include "CDD_Sbc_fs26_Regs.h"
-#include "Mcu.h"
 #include <stdlib.h>
 #include <errno.h>
 
@@ -26,8 +21,8 @@ extern "C" {
 
 static const char * const apcInitStage[] =
 {
-    "IDLE", "DRIVER", "CHECK_FS0B", "ENTER_INIT_FS",
-    "DEVICE","RELEASE", "CHECK_NORMAL", "DONE"
+    "IDLE", "DRIVER", "CHECK_RESET", "ENTER_INIT_FS",
+    "DEVICE", "CHECK_FS0B", "RELEASE", "CHECK_NORMAL", "DONE"
 };
 
 static const char *Sbc_Cli_ResultName(Std_ReturnType eResult)
@@ -74,6 +69,7 @@ static void Sbc_Cli_Help(void)
     (void)CLI_Printf("  sbc status        - current state, fault counter and diagnostics\r\n");
     (void)CLI_Printf("  sbc flags         - fail-safe, SPI, voltage and temperature flags\r\n");
     (void)CLI_Printf("  sbc fault         - fault error counter and limit\r\n");
+    (void)CLI_Printf("  sbc wdg           - watchdog refresh, SPI CRC and fault counter\r\n");
     (void)CLI_Printf("  sbc reset [clear] - boot reset attribution and live RSTB flags\r\n");
     (void)CLI_Printf("  sbc rd <m|fs> <addr> - register read\r\n");
 #if (STD_ON == SBC_CLI_ALLOW_WRITE)
@@ -85,15 +81,15 @@ static void Sbc_Cli_Help(void)
     (void)CLI_Printf("  sbc amux <off|vcore|ldo1|ldo2|die|vsup> - analog mux\r\n");
 #endif
 #if (STD_ON == SBC_FS26_LDT_FUNCTION_API)
-    (void)CLI_Printf("  sbc ldt [seconds]  - long duration timer\r\n");
+    (void)CLI_Printf("  sbc ldt [seconds] - long duration timer\r\n");
 #endif
 #if (STD_ON == SBC_FS26_WAKEUP_API)
-    (void)CLI_Printf("  sbc wu [clear]     - wake-up flags\r\n");
+    (void)CLI_Printf("  sbc wu [clear]    - wake-up flags\r\n");
 #endif
 #if (STD_ON == SBC_FS26_VERSION_INFO_API)
-    (void)CLI_Printf("  sbc ver            - driver version\r\n");
+    (void)CLI_Printf("  sbc ver           - driver version\r\n");
 #endif
-    (void)CLI_Printf("  sbc help           - list commands\r\n");
+    (void)CLI_Printf("  sbc help          - list commands\r\n");
 }
 
 static boolean Sbc_Cli_ParseU32(const char *pcStr, uint32 *pValue)
@@ -187,6 +183,14 @@ static void Sbc_Cli_ShowSummary(void)
     }
 }
 
+/*!
+ * @brief       Show the device identity and the INIT configuration registers.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
 static void Sbc_Cli_ShowInfo(void)
 {
     Sbc_fs26_RxFrameType xRx = {0};
@@ -210,6 +214,15 @@ static void Sbc_Cli_ShowInfo(void)
     Sbc_Cli_PrintRegister(TRUE, SBC_FS26_FS_WDW_DURATION_ADDR, "FS_WDW_DURATION");
 }
 
+/*!
+ * @brief       Show the live fail-safe, SPI, voltage and temperature flags.
+ * @details     Reads the diagnostic and status registers directly from the device.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
 static void Sbc_Cli_ShowFlags(void)
 {
     Sbc_fs26_RxFrameType xRx = {0};
@@ -289,6 +302,15 @@ static void Sbc_Cli_ShowFlags(void)
     Sbc_Cli_PrintRegister(FALSE, SBC_FS26_M_TSD_FLG_ADDR, "M_TSD_FLG");
 }
 
+/*!
+ * @brief       Show the summary plus the saved FS0B monitoring snapshot.
+ * @details     The FS0B latch and assertion reason are captured by the 500 ms task.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
 static void Sbc_Cli_ShowStatus(void)
 {
     Sbc_InfoType xInfo;
@@ -309,6 +331,14 @@ static void Sbc_Cli_ShowStatus(void)
     Sbc_Cli_ShowFlags();
 }
 
+/*!
+ * @brief       Show the fault error counter value and the configured limit.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
 static void Sbc_Cli_Fault(void)
 {
     static const uint8 au8FaultLimits[] = {2U, 6U, 8U, 12U};
@@ -357,6 +387,45 @@ static const char *Sbc_Cli_ResetName(Mcu_ResetType eReason)
 }
 
 
+/*!
+ * @brief       Show the watchdog refresh, SPI CRC and fault counter monitoring.
+ * @details     SSR-SbcMon-003/015/016/019: reports the counters latched by the
+ *              cyclic supervision and the live FS_GRL_FLAGS.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_Cli_Wdg(void)
+{
+    Sbc_fs26_RxFrameType xRx = {0};
+    Sbc_InfoType xInfo;
+
+    (void)Sbc_GetInfo(&xInfo);
+    (void)CLI_Printf("WDG refresh  : flag %s, events %u\r\n",
+                     (TRUE == xInfo.bWdgFreshErr) ? "fail" : "ok", xInfo.u8WdgErrCnt);
+    (void)CLI_Printf("SPI CRC      : %u consecutive, threshold hit %u\r\n",
+                     xInfo.u8CrcErrCnt, xInfo.bCrcErrThresh);
+    (void)CLI_Printf("Fault counter: %u (shutdown req %u)\r\n",
+                     xInfo.u8FaultCounter, xInfo.bShutdownReq);
+
+    if (E_OK == Sbc_fs26_ReadRegister(TRUE, SBC_FS26_FS_GRL_FLAGS_ADDR, &xRx))
+    {
+        (void)CLI_Printf("FS_GRL_FLAGS : 0x%04X (WD=%u)\r\n", xRx.u16ReadData,
+                         (0U != (xRx.u16ReadData & SBC_FS26_FS_FS_WD_G_MASK)));
+    }
+}
+
+/*!
+ * @brief       Clear the latched RSTB event / EXT_RSTB / RSTB_DIAG flags.
+ * @details     Writes the mask with W1C semantics and verifies by readback.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
 static void Sbc_Cli_ResetClear(void)
 {
     Sbc_fs26_RxFrameType xRx = {0};
@@ -426,6 +495,14 @@ static void Sbc_Cli_ResetRead(void)
     }
 }
 
+/*!
+ * @brief       Show the reset attribution, or clear the RSTB flags on "clear".
+ *
+ * @param[in]   pcArgs: Command arguments.
+ * @param[out]  void
+ *
+ * @return      void
+ */
 static void Sbc_Cli_Reset(const char *pcArgs)
 {
     char acArg[CLI_ARG_MAX];
@@ -447,6 +524,15 @@ static void Sbc_Cli_Reset(const char *pcArgs)
     }
 }
 
+/*!
+ * @brief       Read or write one SBC register through the CDD.
+ *
+ * @param[in]   pcArgs: Command arguments (map, address [, value]).
+ * @param[in]   bWrite: TRUE for a register write, FALSE for a read.
+ * @param[out]  void
+ *
+ * @return      void
+ */
 static void Sbc_Cli_Register(const char *pcArgs, boolean bWrite)
 {
     char acMap[CLI_ARG_MAX];
@@ -697,6 +783,10 @@ void Sbc_Cli_Cmd(const char *argStr)
     else if (TRUE == Cli_IsPrefix("fault", acSub))
     {
         Sbc_Cli_Fault();
+    }
+    else if (TRUE == Cli_IsPrefix("wdg", acSub))
+    {
+        Sbc_Cli_Wdg();
     }
     else if (TRUE == Cli_IsPrefix("reset", acSub))
     {

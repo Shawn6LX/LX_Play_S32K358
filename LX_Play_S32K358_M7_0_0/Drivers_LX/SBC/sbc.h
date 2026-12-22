@@ -18,22 +18,27 @@ extern "C" {
 /*==================================================================================================
 *                                         INCLUDE FILES
 ==================================================================================================*/
-#include "Std_Types.h"
-#include "Mcu.h"
+#include "Global_Cfg.h"
 /*==================================================================================================
 *                                        DEFINITION MACROS
 ==================================================================================================*/
 /* FS0B Asserted Reason */
-#define SBC_FS0B_REASON_NONE          ((uint16)0x0000u)
-#define SBC_FS0B_REASON_SPI_COMM      ((uint16)0x0001u)     /* FS_GRL_FLAGS.FS_COM_G      */
-#define SBC_FS0B_REASON_WATCHDOG      ((uint16)0x0002u)     /* FS_GRL_FLAGS.FS_WD_G       */
-#define SBC_FS0B_REASON_SAFE_IO       ((uint16)0x0004u)     /* FS_GRL_FLAGS.FS_IO_G       */
-#define SBC_FS0B_REASON_REG_OVUV      ((uint16)0x0008u)     /* FS_GRL_FLAGS.FS_REG_OVUV_G */
-#define SBC_FS0B_REASON_REG_CORRUPT   ((uint16)0x0010u)     /* FS_STATES.REG_CORRUPT      */
-#define SBC_FS0B_REASON_OTP_CORRUPT   ((uint16)0x0020u)     /* FS_STATES.OTP_CORRUPT      */
-#define SBC_FS0B_REASON_DEBUG_MODE    ((uint16)0x0040u)     /* FS_STATES.DBG_MODE         */
-#define SBC_FS0B_REASON_FS0B_SHORT    ((uint16)0x0080u)     /* FS_SAFE_IOS_1.FS0B_DIAG    */
+#define SBC_FS0B_REASON_NONE            ((uint16)0x0000u)     /* No FS0B assertion reason.      */
+#define SBC_FS0B_REASON_SPI_COMM        ((uint16)0x0001u)     /* FS_GRL_FLAGS.FS_COM_G      */
+#define SBC_FS0B_REASON_WATCHDOG        ((uint16)0x0002u)     /* FS_GRL_FLAGS.FS_WD_G       */
+#define SBC_FS0B_REASON_SAFE_IO         ((uint16)0x0004u)     /* FS_GRL_FLAGS.FS_IO_G       */
+#define SBC_FS0B_REASON_REG_OVUV        ((uint16)0x0008u)     /* FS_GRL_FLAGS.FS_REG_OVUV_G */
+#define SBC_FS0B_REASON_REG_CORRUPT     ((uint16)0x0010u)     /* FS_STATES.REG_CORRUPT      */
+#define SBC_FS0B_REASON_OTP_CORRUPT     ((uint16)0x0020u)     /* FS_STATES.OTP_CORRUPT      */
+#define SBC_FS0B_REASON_DEBUG_MODE      ((uint16)0x0040u)     /* FS_STATES.DBG_MODE         */
+#define SBC_FS0B_REASON_FS0B_SHORT      ((uint16)0x0080u)     /* FS_SAFE_IOS_1.FS0B_DIAG    */
 
+/* Watchdog service window [ms] extending the GPT deadline (FAST WDW period 256 ms). */
+#define SBC_WDG_REFRESH_TIMEOUT         (500U)
+/* Consecutive SPI CRC error cycles accepted before a warning (SSR-SbcMon-019). */
+#define SBC_WDG_CRC_ERR_LIMIT           (3U)
+/* Watchdog fault error counter limit; request shutdown when reached (SSR-SbcMon-016). */
+#define SBC_WDG_ERROR_CNT_LIMIT         (6U)
 /*==================================================================================================
 *                              TYPEDEFS (STRUCTURES, UNIONS, ENUMS)
 ==================================================================================================*/
@@ -87,9 +92,14 @@ typedef struct
     Sbc_SignalType          eRstbAttr;          /* Signal RSTB attribution. */
     Sbc_SignalType          eFs0bAttr;          /* Current Signal FS0B attribution. */
     boolean                 bFs0bLatched;       /* An FS0B assertion was detected since MCU startup. */
-    uint16                  u16Fs0bGrlFlags;    /* FS_GRL_FLAGS. */
+    uint16                  u16Fs0bGrlFlags;    /* FS_GRL_FLAGS when FS0B is asserted. */
     uint16                  u16Fs0bReason;      /* FS0B Assert Reason from Register. */
-    boolean                 bWdgFreshErr;       /* Flag that watchdog refresh failed . */
+    boolean                 bWdgFreshErr;       /* Flag that watchdog refresh failed (SSR-SbcMon-003/015). */
+    uint8                   u8WdgErrCnt;        /* Device watchdog error counter snapshot, FS_I_WD_CFG.WD_ERR_CNT (SSR-SbcMon-016). */
+    uint32                  u32WdgFreshErrCnt;  /* Total bad watchdog refreshes, counted by the RTD notification (ISR context). */
+    uint8                   u8CrcErrCnt;        /* Consecutive SPI CRC error cycles (SSR-SbcMon-019). */
+    boolean                 bCrcErrThresh;      /* CRC error limit reached, warning pending. */
+    boolean                 bShutdownReq;       /* System shutdown request (SSR-SbcMon-016). */
 } Sbc_InfoType;
 
 /*!
@@ -98,12 +108,12 @@ typedef struct
  */
 typedef struct
 {
-    Std_ReturnType eSbcInit;    /* Result of the complete FS26 initialization. */
-    Std_ReturnType eStateRead;  /* Result of the last FS_STATES read during initialization. */
-    Std_ReturnType eFaultRead;  /* Result of the fault error counter read. */
-    Std_ReturnType eResetRead;  /* Result of the startup FS_SAFE_IOS_1 read. */
-    Std_ReturnType eRstbClear;  /* Result of clearing RSTB, E_OK if none were set. */
-    Std_ReturnType eFs0bClear;  /* Result of clearing FS0B, E_OK if none were set. */
+    Std_ReturnType eSbcInit;        /* Result of the complete FS26 initialization. */
+    Std_ReturnType eStateRead;      /* Result of the last FS_STATES read during initialization. */
+    Std_ReturnType eFaultRead;      /* Result of the fault error counter read. */
+    Std_ReturnType eResetRead;      /* Result of the startup FS_SAFE_IOS_1 read. */
+    Std_ReturnType eRstbClear;      /* Result of clearing RSTB, E_OK if none were set. */
+    Std_ReturnType eFs0bClear;      /* Result of clearing FS0B, E_OK if none were set. */
 } Sbc_ResultType;
 /*==================================================================================================
 *                                     FUNCTION PROTOTYPES
@@ -122,8 +132,8 @@ void Sbc_Init(void);
 
 /*!
  * @brief       Schedule the cyclic SBC supervision functions.
- * @details     Call every 10 ms from a single cyclic task after Sbc_Init().
- *              Dispatches the 10 ms, 50 ms, 100 ms and 500 ms supervision functions.
+ * @details     Call every 100 ms from a single cyclic task after Sbc_Init().
+ *              Dispatches the 100 ms and 500 ms supervision functions.
  *
  * @param[in]   void
  * @param[out]  void

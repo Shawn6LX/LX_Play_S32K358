@@ -148,7 +148,7 @@ static const IntCtrl_Ip_IrqConfigType aIrqConfiguration[] = {
     {BCTU_IRQn, (boolean)FALSE, 0U, &undefined_handler},
     {LCU0_IRQn, (boolean)FALSE, 0U, &undefined_handler},
     {LCU1_IRQn, (boolean)FALSE, 0U, &undefined_handler},
-    {PIT0_IRQn, (boolean)FALSE, 0U, &undefined_handler},
+    {PIT0_IRQn, (boolean)TRUE, 4U, &PIT_0_ISR},
     {PIT1_IRQn, (boolean)FALSE, 0U, &undefined_handler},
     {PIT2_IRQn, (boolean)FALSE, 0U, &undefined_handler},
     {RTC_IRQn, (boolean)FALSE, 0U, &undefined_handler},

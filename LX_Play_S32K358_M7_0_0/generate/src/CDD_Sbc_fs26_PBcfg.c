@@ -236,7 +236,7 @@ const Sbc_fs26_ConfigType Sbc_fs26_xConfigPredefined =
 #endif /* STD_OFF == SBC_FS26_DISABLE_DEM_ERROR_REPORT */
     NULL_PTR,
     NULL_PTR,
-    &Sbc_WdgRefresh_ErrorNotification
+    &Sbc_WdgRefresh_Notification
 };
 
 #define SBC_FS26_STOP_SEC_CONFIG_DATA_UNSPECIFIED

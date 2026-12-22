@@ -13,8 +13,6 @@
 *                                          INCLUDE FILES
 ==================================================================================================*/
 #include "sbc.h"
-#include "CDD_Sbc_fs26.h"
-#include "CDD_Sbc_fs26_Regs.h"
 /*==================================================================================================
 *                                 LOCAL CONSTANTS OR VARIABLES
 ==================================================================================================*/
@@ -45,7 +43,7 @@ static Sbc_ResultType Sbc_xResult =
     .eStateRead     = E_NOT_OK,
     .eFaultRead     = E_NOT_OK,
     .eResetRead     = E_NOT_OK,
-    .eRstbClear    = E_NOT_OK,
+    .eRstbClear     = E_NOT_OK,
 };
 /*==================================================================================================
 *                                         LOCAL FUNCTIONS
@@ -274,46 +272,79 @@ static void Sbc_Check_FS0B(void)
 }
 
 /*!
- * @brief       Process watchdog service and SPI diagnostics in the 10 ms task.
- * @details     SSR-SbcMon-015: Service the watchdog within the configured window.
- *              SSR-SbcMon-003: Read safety diagnostics after each watchdog refresh
- *              and report diagnostic faults over CAN within 1000 ms.
- *              SSR-SbcMon-019: Check SPI CRC status at each refresh interval
- *              and report errors exceeding SbcMon_CrcCnt consecutive cycles
- *              over CAN within 1000 ms.
- *              The 10 ms task is the scheduling base for watchdog service.
+ * @brief       Service the SBC watchdog and monitor its error counter.
+ * @details     SSR-SbcMon-015: extends the GPT-based WDG service deadline so
+ *              the driver keeps answering the challenge. SSR-SbcMon-016: reads
+ *              FS_I_WD_CFG.WD_ERR_CNT and requests a system shutdown when the
+ *              configured error limit is reached.
  *
  * @param[in]   void
  * @param[out]  void
  *
  * @return      void
  */
-static void Sbc_MainFunction_10ms(void)
+static void Sbc_Wdg_Monitor(void)
 {
+    uint16 u16WdCfg = 0U;
+
+    Wdg_43_fs26_SetTriggerCondition(SBC_WDG_REFRESH_TIMEOUT);
+
+    /* SSR-SbcMon-016: read the watchdog error counter from FS_I_WD_CFG. */
+    if (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_I_WD_CFG_ADDR, &u16WdCfg))
+    {
+        return;
+    }
+
+    Sbc_xInfo.u8WdgErrCnt =
+        (uint8)((u16WdCfg & SBC_FS26_FS_WD_ERR_CNT_MASK) >> SBC_FS26_FS_WD_ERR_CNT_SHIFT);
+
+    if (Sbc_xInfo.u8WdgErrCnt >= SBC_WDG_ERROR_CNT_LIMIT)
+    {
+        Sbc_xInfo.bShutdownReq = TRUE;
+    }
 }
 
 /*!
- * @brief       Monitor power supply rails and the fault error counter every 50 ms.
- * @details     SSR-SbcMon-014: Monitor critical voltage deviations and request
- *              system shutdown within 100 ms if detected.
- *              SSR-SbcMon-016: Read the watchdog fault error counter via SPI and
- *              request system shutdown within 100 ms if it reaches its limit.
- *              The 50 ms polling period follows the reference SBC monitor.
+ * @brief       Monitor the SPI CRC error latch on the watchdog cadence.
+ * @details     SSR-SbcMon-019: reads FS_DIAG_SAFETY1.SPI_FS_CRC at each refresh
+ *              window, clears the latch (W1C) and counts consecutive error
+ *              cycles. The application reports the CAN warning within 1000 ms
+ *              once the error threshold is reached.
  *
  * @param[in]   void
  * @param[out]  void
  *
  * @return      void
  */
-static void Sbc_MainFunction_50ms(void)
+static void Sbc_SPI_CRC_Monitor(void)
 {
+    uint16 u16DiagSafety1 = 0U;
+
+    /* SSR-SbcMon-019: sample the SPI CRC error latch each refresh window,
+     * clear it (W1C) and count consecutive error cycles. */
+    if (E_OK == Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_DIAG_SAFETY1_ADDR, &u16DiagSafety1))
+    {
+        if (SBC_FS26_FS_SPI_FS_CRC_ERROR == (u16DiagSafety1 & SBC_FS26_FS_SPI_FS_CRC_MASK))
+        {
+            Sbc_xInfo.u8CrcErrCnt++;
+            (void)Sbc_fs26_WriteRegister(TRUE, SBC_FS26_FS_DIAG_SAFETY1_ADDR,
+                                         (uint16)(u16DiagSafety1 | SBC_FS26_FS_SPI_FS_CRC_MASK));
+            if (SBC_WDG_CRC_ERR_LIMIT <= Sbc_xInfo.u8CrcErrCnt)
+            {
+                Sbc_xInfo.bCrcErrThresh = TRUE;    /* App layer: CAN warning within 1000 ms. */
+            }
+        }
+        else
+        {
+            Sbc_xInfo.u8CrcErrCnt = 0U;
+        }
+    }
 }
 
 /*!
- * @brief       Monitor the SBC die temperature every 100 ms.
- * @details     SSR-SbcMon-020: Read the temperature via SPI and request system
- *              shutdown within 1000 ms if the critical safety threshold is
- *              exceeded for seven consecutive cycles.
+ * @brief       Periodic watchdog and SPI CRC supervision.
+ * @details     SSR-SbcMon-015/016/019: services the SBC watchdog, monitors the
+ *              watchdog error counter and the SPI CRC status every 100 ms.
  *
  * @param[in]   void
  * @param[out]  void
@@ -322,6 +353,8 @@ static void Sbc_MainFunction_50ms(void)
  */
 static void Sbc_MainFunction_100ms(void)
 {
+    Sbc_Wdg_Monitor();
+    Sbc_SPI_CRC_Monitor();
 }
 
 /*!
@@ -389,6 +422,11 @@ void Sbc_Init(void)
         return;
     }
 
+    /* SSR-SbcMon-004/013: configure the external watchdog inside the INIT_FS
+     * phase (FS_I_WD_CFG, FS_WDW_DURATION and challenger seed), AN14492 fig.1.
+     * After INIT_FS is closed these INIT registers are write-protected. */
+    Wdg_43_fs26_Init(NULL);
+
     /* RTD performs BIST checks, INIT register configuration, the first
      * watchdog refresh, fault counter clearing and Debug mode exit.
      */
@@ -397,6 +435,9 @@ void Sbc_Init(void)
     {
         return;
     }
+
+    /* Open the FAST-mode WDG window before FS0B release. */
+    (void)Wdg_43_fs26_SetMode(WDGIF_FAST_MODE);
 
     Sbc_xInfo.eInitStage = SBC_INIT_CHECK_FS0B;
     Sbc_xResult.eStateRead = Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_STATES_ADDR, &u16RegFsSt);
@@ -442,8 +483,8 @@ void Sbc_Init(void)
 
 /*!
  * @brief       Schedule the cyclic SBC supervision functions.
- * @details     Called every 10 ms after SBC initialization. Dispatches the
- *              10 ms, 50 ms, 100 ms and 500 ms supervision functions.
+ * @details     Called every 100 ms after SBC initialization.
+ *              Dispatches 100 ms and 500 ms supervision functions.
  *
  * @param[in]   void
  * @param[out]  void
@@ -452,31 +493,21 @@ void Sbc_Init(void)
  */
 void Sbc_MainFunction(void)
 {
-    static uint16 u16ElapsedMs = 0U;
+    static uint8 u8ElapsedMs = 0U;
 
-    u16ElapsedMs += 10U;
-    Sbc_MainFunction_10ms();
+    u8ElapsedMs += 1U;
+    Sbc_MainFunction_100ms();
 
-    if (0U == (u16ElapsedMs % 50U))
-    {
-        Sbc_MainFunction_50ms();
-    }
-
-    if (0U == (u16ElapsedMs % 100U))
-    {
-        Sbc_MainFunction_100ms();
-    }
-
-    if (500U == u16ElapsedMs)
+    if (5U == u8ElapsedMs)
     {
         Sbc_MainFunction_500ms();
-        u16ElapsedMs = 0U;
+        u8ElapsedMs = 0U;
     }
 }
 
 
 /*!
- * @brief       Watchdog refresh failure notification callback (registered in
+ * @brief       Watchdog refresh notification callback (registered in
  *              CDD_Sbc_fs26_PBcfg.c, invoked by the FS26 driver after each
  *              watchdog refresh attempt).
  * @details     The FS26 driver reads back the FS_GRL_FLAGS register after
@@ -487,12 +518,14 @@ void Sbc_MainFunction(void)
  *
  * @return      void
  */
-void Sbc_WdgRefresh_ErrorNotification(const uint16 u16RegValue)
+void Sbc_WdgRefresh_Notification(const uint16 u16RegValue)
 {
+    /* SSR-SbcMon-003: safety diagnostics read after each watchdog refresh. */
     if ((u16RegValue & SBC_FS26_FS_FS_WD_G_MASK) == SBC_FS26_FS_FS_WD_G_BAD_REFRESH)
     {
-        /* Latch the bad-refresh flag --> Error handler in Runnable task. */
+        /* Latch the bad-refresh flag; the cyclic task monitors the error counter. */
         Sbc_xInfo.bWdgFreshErr = TRUE;
+        Sbc_xInfo.u32WdgFreshErrCnt++;
     }
 }
 
