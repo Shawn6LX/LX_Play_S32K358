@@ -437,7 +437,7 @@ void Sbc_Init(void)
     }
 
     /* Open the FAST-mode WDG window before FS0B release. */
-    (void)Wdg_43_fs26_SetMode(WDGIF_FAST_MODE);
+    //(void)Wdg_43_fs26_SetMode(WDGIF_FAST_MODE);
 
     Sbc_xInfo.eInitStage = SBC_INIT_CHECK_FS0B;
     Sbc_xResult.eStateRead = Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_STATES_ADDR, &u16RegFsSt);

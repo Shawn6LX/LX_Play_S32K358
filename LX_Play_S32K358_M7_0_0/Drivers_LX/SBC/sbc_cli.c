@@ -69,7 +69,7 @@ static void Sbc_Cli_Help(void)
     (void)CLI_Printf("  sbc status        - current state, fault counter and diagnostics\r\n");
     (void)CLI_Printf("  sbc flags         - fail-safe, SPI, voltage and temperature flags\r\n");
     (void)CLI_Printf("  sbc fault         - fault error counter and limit\r\n");
-    (void)CLI_Printf("  sbc wdg           - watchdog refresh, SPI CRC and fault counter\r\n");
+    (void)CLI_Printf("  sbc wdg [off|slow|fast] - refresh/fault info, or switch WDG mode\r\n");
     (void)CLI_Printf("  sbc reset [clear] - boot reset attribution and live RSTB flags\r\n");
     (void)CLI_Printf("  sbc rd <m|fs> <addr> - register read\r\n");
 #if (STD_ON == SBC_CLI_ALLOW_WRITE)
@@ -397,10 +397,38 @@ static const char *Sbc_Cli_ResetName(Mcu_ResetType eReason)
  *
  * @return      void
  */
-static void Sbc_Cli_Wdg(void)
+static void Sbc_Cli_Wdg(const char *pcArgs)
 {
     Sbc_fs26_RxFrameType xRx = {0};
     Sbc_InfoType xInfo;
+    char acMode[CLI_ARG_MAX];
+    Std_ReturnType eResult;
+
+    /* Optional mode switch: 'sbc wdg off|slow|fast'.
+     * Switching FAST/SLOW -> OFF re-enters INIT_FS (Sbc_fs26_DisableWatchdog),
+     * asserts FS0B/FS1B briefly and returns to NORMAL by itself; only send the
+     * command while the CPU is running, then set breakpoints freely. */
+    if (TRUE == Cli_ArgGet(pcArgs, 1U, acMode, CLI_ARG_MAX))
+    {
+        if (TRUE == Cli_IsPrefix("off", acMode))
+        {
+            eResult = Wdg_43_fs26_SetMode(WDGIF_OFF_MODE);
+        }
+        else if (TRUE == Cli_IsPrefix("slow", acMode))
+        {
+            eResult = Wdg_43_fs26_SetMode(WDGIF_SLOW_MODE);
+        }
+        else if (TRUE == Cli_IsPrefix("fast", acMode))
+        {
+            eResult = Wdg_43_fs26_SetMode(WDGIF_FAST_MODE);
+        }
+        else
+        {
+            (void)CLI_Printf("Usage: sbc wdg [off|slow|fast]\r\n");
+            return;
+        }
+        (void)CLI_Printf("SetMode       : %s\r\n", Sbc_Cli_ResultName(eResult));
+    }
 
     (void)Sbc_GetInfo(&xInfo);
     (void)CLI_Printf("WDG refresh  : flag %s, events %u\r\n",
@@ -786,7 +814,7 @@ void Sbc_Cli_Cmd(const char *argStr)
     }
     else if (TRUE == Cli_IsPrefix("wdg", acSub))
     {
-        Sbc_Cli_Wdg();
+        Sbc_Cli_Wdg(argStr);
     }
     else if (TRUE == Cli_IsPrefix("reset", acSub))
     {
