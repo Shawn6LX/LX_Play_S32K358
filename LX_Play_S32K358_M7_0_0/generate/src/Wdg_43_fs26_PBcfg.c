@@ -169,12 +169,12 @@ static const Wdg_fs26_Ip_ConfigType Wdg_fs26_SlowModeSettings =
     (((uint16)0x0000U)
       | SBC_FS26_FS_WDW_DC_50C_50O
       | SBC_FS26_FS_WDW_RECOVERY_64MS
-      | SBC_FS26_FS_WDW_PERIOD_1024MS
+      | SBC_FS26_FS_WDW_PERIOD_512MS
     ),
     /* The FS_WD_TOKEN configuration. */
     (uint16)0x5AB2U,
     /* The timer value */
-    (uint32)0x1D4C000U
+    (uint32)0xEA6000U
 };
 static const Wdg_fs26_Ip_ConfigType Wdg_fs26_FastModeSettings =
 {
