@@ -10454,7 +10454,7 @@
                            </struct>
                            <struct name="WdgSettingsSlow">
                               <setting name="Name" value="WdgSettingsSlow"/>
-                              <setting name="WdgFs26WindowPeriod" value="WDW_PERIOD_1024MS"/>
+                              <setting name="WdgFs26WindowPeriod" value="WDW_PERIOD_512MS"/>
                               <setting name="WdgFs26ClosedWindowDutyCycle" value="WDW_DC_50C_50O"/>
                            </struct>
                            <struct name="WdgSettingsOff">

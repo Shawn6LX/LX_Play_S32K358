@@ -22,7 +22,6 @@
 static Sbc_InfoType Sbc_xInfo =
 {
     .eInitStage         = SBC_INIT_IDLE,
-    .u16FsStates        = 0x0U,
     .u8FaultCounter     = 0xFFU,
     .eMcuRstReason      = MCU_RESET_UNDEFINED,
     .u16BootSafeIos1    = 0U,
@@ -31,7 +30,12 @@ static Sbc_InfoType Sbc_xInfo =
     .bFs0bLatched       = FALSE,
     .u16Fs0bGrlFlags    = 0U,
     .u16Fs0bReason      = 0U,
-    .bWdgFreshErr       = FALSE,   /* Flag: a watchdog refresh failed since boot (FALSE = OK). */
+    .u16SafetyFault     = 0U,
+    .bWdgErr            = FALSE,
+    .u8WdgErrCnt        = 0U,
+    .u8CrcErrCnt        = 0U,
+    .bCrcErrThresh      = FALSE,
+    .u8ShutdownReason   = SBC_SHUTDOWN_NONE,
 };
 
 /*!
@@ -40,10 +44,9 @@ static Sbc_InfoType Sbc_xInfo =
 static Sbc_ResultType Sbc_xResult =
 {
     .eSbcInit       = E_NOT_OK,
-    .eStateRead     = E_NOT_OK,
-    .eFaultRead     = E_NOT_OK,
-    .eResetRead     = E_NOT_OK,
+    .eRegRead       = E_OK,
     .eRstbClear     = E_NOT_OK,
+    .eFs0bClear     = E_NOT_OK,
 };
 /*==================================================================================================
 *                                         LOCAL FUNCTIONS
@@ -74,9 +77,9 @@ static void Sbc_RSTB_W1C(uint16 u16PreSafeIos1)
                                                              u16ClearMask);
         if (E_OK == Sbc_xResult.eRstbClear)
         {
-            /* Double confirm whether Clear has been commited to SBC.  */
+            /* A failed readback cannot confirm that the reset flags cleared. */
             eResult = Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16NewSafeIos1);
-            if ((E_OK == eResult) && (0U != (u16NewSafeIos1 & u16ClearMask)))
+            if ((E_OK != eResult) || (0U != (u16NewSafeIos1 & u16ClearMask)))
             {
                 Sbc_xResult.eRstbClear = E_NOT_OK;
             }
@@ -135,19 +138,22 @@ static void Sbc_FS0B_W1C(uint16 u16PreSafeIos1)
  */
 static void Sbc_Check_RSTB(void)
 {
-    Sbc_xResult.eResetRead = Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_SAFE_IOS_1_ADDR,
-                                                   &Sbc_xInfo.u16BootSafeIos1);
-    if (E_OK != Sbc_xResult.eResetRead)
+    uint16 u16SafeIos1;
+
+    if (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16SafeIos1))
     {
         return;
     }
 
+    Sbc_xInfo.eMcuRstReason = Mcu_GetResetReason();
+    Sbc_xInfo.u16BootSafeIos1 = u16SafeIos1;
+
     /* Correlate the MCU external reset reason with the FS26 RSTB event. */
     if ((MCU_F_EXR_RESET == Sbc_xInfo.eMcuRstReason) &&
-        (0U != (Sbc_xInfo.u16BootSafeIos1 & SBC_FS26_FS_RSTB_EVENT_MASK)))
+        ((u16SafeIos1 & SBC_FS26_FS_RSTB_EVENT_MASK) == SBC_FS26_FS_RSTB_EVENT_RESET))
     {
         Sbc_xInfo.eRstbAttr = SBC_SIG_ASSERTED;
-        Sbc_RSTB_W1C(Sbc_xInfo.u16BootSafeIos1);
+        Sbc_RSTB_W1C(u16SafeIos1);
     }
     else if ((MCU_NO_RESET_REASON != Sbc_xInfo.eMcuRstReason) &&
              (MCU_RESET_UNDEFINED != Sbc_xInfo.eMcuRstReason) &&
@@ -159,6 +165,38 @@ static void Sbc_Check_RSTB(void)
     {
         Sbc_xInfo.eRstbAttr = SBC_SIG_UNKNOWN;
     }
+}
+
+/*!
+ * @brief       Check the FS26 analog self-test results at startup.
+ * @details     SSR-SbcMon-018. Request shutdown if ABIST1 failed or a completed
+ *              on-demand ABIST2 failed. An SPI read error stops initialization
+ *              without reporting an ABIST failure.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      E_OK:       No ABIST failure detected.
+ *              E_NOT_OK:   Register read failed or an ABIST failure was detected.
+ */
+static Std_ReturnType Sbc_Check_ABIST(void)
+{
+    uint16 u16DiagSafety1 = 0U;
+
+    if (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_DIAG_SAFETY1_ADDR, &u16DiagSafety1))
+    {
+        return E_NOT_OK;
+    }
+
+    if ((SBC_FS26_FS_ABIST1_PASS_FAIL == (u16DiagSafety1 & SBC_FS26_FS_ABIST1_PASS_MASK)) ||
+        ((SBC_FS26_FS_ABIST2_DONE_PASS == (u16DiagSafety1 & SBC_FS26_FS_ABIST2_DONE_MASK)) &&
+         (SBC_FS26_FS_ABIST2_PASS_FAIL == (u16DiagSafety1 & SBC_FS26_FS_ABIST2_PASS_MASK))))
+    {
+        Sbc_xInfo.u8ShutdownReason |= SBC_SHUTDOWN_ABIST;
+        return E_NOT_OK;
+    }
+
+    return E_OK;
 }
 
 /*!
@@ -240,7 +278,7 @@ static void Sbc_FS0B_ReadReason(void)
  *
  * @return      void
  */
-static void Sbc_Check_FS0B(void)
+static void Sbc_FS0B_Monitor(void)
 {
     uint16 u16SafeIos1;
 
@@ -272,6 +310,26 @@ static void Sbc_Check_FS0B(void)
 }
 
 /*!
+ * @brief       Check for latched SBC safety faults every 500 ms.
+ * @details     SSR-SbcMon-003: Check the FS_GRL_FLAGS fault bits latched by
+ *              Sbc_WdgRefresh_Notification() after each watchdog refresh.
+ *              The CAN application shall report faults within 1000 ms of
+ *              detection.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_SafetyDiag_Monitor(void)
+{
+    if(Sbc_xInfo.u16SafetyFault != 0U)
+    {
+        // CAN Report
+    }
+}
+
+/*!
  * @brief       Service the SBC watchdog and monitor its error counter.
  * @details     SSR-SbcMon-015: extends the GPT-based WDG service deadline so
  *              the driver keeps answering the challenge. SSR-SbcMon-016: reads
@@ -290,17 +348,15 @@ static void Sbc_Wdg_Monitor(void)
     Wdg_43_fs26_SetTriggerCondition(SBC_WDG_REFRESH_TIMEOUT);
 
     /* SSR-SbcMon-016: read the watchdog error counter from FS_I_WD_CFG. */
-    if (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_I_WD_CFG_ADDR, &u16WdCfg))
+    if (E_OK == Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_I_WD_CFG_ADDR, &u16WdCfg))
     {
-        return;
-    }
-
     Sbc_xInfo.u8WdgErrCnt =
         (uint8)((u16WdCfg & SBC_FS26_FS_WD_ERR_CNT_MASK) >> SBC_FS26_FS_WD_ERR_CNT_SHIFT);
+    }
 
     if (Sbc_xInfo.u8WdgErrCnt >= SBC_WDG_ERROR_CNT_LIMIT)
     {
-        Sbc_xInfo.bShutdownReq = TRUE;
+        Sbc_xInfo.u8ShutdownReason |= SBC_SHUTDOWN_WDG_ERR_LIMIT;
     }
 }
 
@@ -327,8 +383,9 @@ static void Sbc_SPI_CRC_Monitor(void)
         if (SBC_FS26_FS_SPI_FS_CRC_ERROR == (u16DiagSafety1 & SBC_FS26_FS_SPI_FS_CRC_MASK))
         {
             Sbc_xInfo.u8CrcErrCnt++;
+            /* Clear only SPI_FS_CRC; preserve other W1C diagnostics. */
             (void)Sbc_fs26_WriteRegister(TRUE, SBC_FS26_FS_DIAG_SAFETY1_ADDR,
-                                         (uint16)(u16DiagSafety1 | SBC_FS26_FS_SPI_FS_CRC_MASK));
+                                         SBC_FS26_FS_SPI_FS_CRC_MASK);
             if (SBC_WDG_CRC_ERR_LIMIT <= Sbc_xInfo.u8CrcErrCnt)
             {
                 Sbc_xInfo.bCrcErrThresh = TRUE;    /* App layer: CAN warning within 1000 ms. */
@@ -371,7 +428,8 @@ static void Sbc_MainFunction_100ms(void)
  */
 static void Sbc_MainFunction_500ms(void)
 {
-    Sbc_Check_FS0B();
+    Sbc_FS0B_Monitor();
+    Sbc_SafetyDiag_Monitor();
 }
 /*==================================================================================================
 *                                        GLOBAL FUNCTIONS
@@ -398,8 +456,6 @@ void Sbc_Init(void)
     {
         return;
     }
-
-    Sbc_xInfo.eMcuRstReason = Mcu_GetResetReason();
 
     Sbc_xInfo.eInitStage = SBC_INIT_DRIVER;
 #if (STD_ON == SBC_FS26_PRECOMPILE_SUPPORT)
@@ -431,7 +487,10 @@ void Sbc_Init(void)
      * watchdog refresh, fault counter clearing and Debug mode exit.
      */
     Sbc_xInfo.eInitStage = SBC_INIT_DEVICE;
-    if (E_OK != Sbc_fs26_InitDevice())
+    eResult = Sbc_fs26_InitDevice();
+
+    /* SSR-SbcMon-018: capture ABIST results even if RTD initialization failed. */
+    if ((E_OK != Sbc_Check_ABIST()) || (E_OK != eResult))
     {
         return;
     }
@@ -440,40 +499,38 @@ void Sbc_Init(void)
     //(void)Wdg_43_fs26_SetMode(WDGIF_FAST_MODE);
 
     Sbc_xInfo.eInitStage = SBC_INIT_CHECK_FS0B;
-    Sbc_xResult.eStateRead = Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_STATES_ADDR, &u16RegFsSt);
-    if (E_OK != Sbc_xResult.eStateRead)
+    if (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_STATES_ADDR, &u16RegFsSt))
     {
         return;
     }
-    Sbc_xInfo.u16FsStates = u16RegFsSt;
     u16FsState = u16RegFsSt & SBC_FS26_FS_FS_STATES_MASK;
-    Sbc_xResult.eFaultRead = Sbc_fs26_GetFaultErrorCounterValue(&Sbc_xInfo.u8FaultCounter);
-    if ((E_OK != Sbc_xResult.eFaultRead) ||
+    eResult = Sbc_fs26_GetFaultErrorCounterValue(&Sbc_xInfo.u8FaultCounter);
+    if ((E_OK != eResult) ||
         (0U != Sbc_xInfo.u8FaultCounter) ||
         ((SBC_FS26_FS_FS_STATES_FS0B_ASSERT != u16FsState) &&
-         (SBC_FS26_FS_FS_STATES_NORMAL_FS != u16FsState)) ||
-        (0U != (u16RegFsSt & SBC_FS26_FS_DBG_MODE_MASK)))
+         (SBC_FS26_FS_FS_STATES_NORMAL_FS != u16FsState)))
     {
         return;
     }
     /* RTD computes the release key and waits for FS0B to release. */
-    Sbc_xInfo.eInitStage = SBC_INIT_RELEASE;
+        Sbc_xInfo.eInitStage = SBC_INIT_RELEASE;
     eResult = Sbc_fs26_FsxbRelease(SBC_FS26_FS_FS0B);
 
-    Sbc_xResult.eStateRead = Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_STATES_ADDR, &u16RegFsSt);
-    if (E_OK == Sbc_xResult.eStateRead)
-    {
-        Sbc_xInfo.u16FsStates = u16RegFsSt;
-    }
-    if (E_OK != eResult)
+    if (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_STATES_ADDR, &u16RegFsSt))
     {
         return;
     }
 
     Sbc_xInfo.eInitStage = SBC_INIT_CHECK_NORMAL;
-    if ((E_OK != Sbc_xResult.eStateRead) ||
-        (SBC_FS26_FS_FS_STATES_NORMAL_FS != (u16RegFsSt & SBC_FS26_FS_FS_STATES_MASK)) ||
-        (0U != (u16RegFsSt & SBC_FS26_FS_DBG_MODE_MASK)))
+
+    /* SSR-SbcMon-012: If SBC is in debug mode, MCU shall trigger system shutdown. */
+    if (SBC_FS26_FS_DBG_MODE_DEBUG == (u16RegFsSt & SBC_FS26_FS_DBG_MODE_MASK))
+    {
+        Sbc_xInfo.u8ShutdownReason |= SBC_SHUTDOWN_DEBUG_MODE;
+        return;
+    }
+
+    if (SBC_FS26_FS_FS_STATES_NORMAL_FS != (u16RegFsSt & SBC_FS26_FS_FS_STATES_MASK))
     {
         return;
     }
@@ -507,11 +564,8 @@ void Sbc_MainFunction(void)
 
 
 /*!
- * @brief       Watchdog refresh notification callback (registered in
- *              CDD_Sbc_fs26_PBcfg.c, invoked by the FS26 driver after each
- *              watchdog refresh attempt).
- * @details     The FS26 driver reads back the FS_GRL_FLAGS register after
- *              writing the watchdog answer and passes the raw value here.
+ * @brief       Latch safety faults after a watchdog refresh.
+ * @details     SSR-SbcMon-003. RTD passes FS_GRL_FLAGS after a successful read.
  *
  * @param[in]   u16RegValue: Raw FS_GRL_FLAGS register value.
  * @param[out]  void
@@ -520,12 +574,10 @@ void Sbc_MainFunction(void)
  */
 void Sbc_WdgRefresh_Notification(const uint16 u16RegValue)
 {
-    /* SSR-SbcMon-003: safety diagnostics read after each watchdog refresh. */
+    Sbc_xInfo.u16SafetyFault |= (uint16)(u16RegValue & SBC_SAFETY_FAULT_MASK);
     if ((u16RegValue & SBC_FS26_FS_FS_WD_G_MASK) == SBC_FS26_FS_FS_WD_G_BAD_REFRESH)
     {
-        /* Latch the bad-refresh flag; the cyclic task monitors the error counter. */
-        Sbc_xInfo.bWdgFreshErr = TRUE;
-        Sbc_xInfo.u32WdgFreshErrCnt++;
+        Sbc_xInfo.bWdgErr = TRUE;
     }
 }
 
@@ -615,6 +667,7 @@ Std_ReturnType Sbc_ReadRegister(Sbc_RegisterType regType, uint8 u8Address, uint1
     else
     {
         *pValue = 0U;
+        Sbc_xResult.eRegRead = E_NOT_OK;
     }
 
     return eResult;

@@ -19,6 +19,8 @@ extern "C" {
 
 #define SBC_CLI_REG_MAX (0x3FU)
 
+static Sbc_InfoType xInfo;
+static Sbc_ResultType xResult;
 static const char * const apcInitStage[] =
 {
     "IDLE", "DRIVER", "CHECK_RESET", "ENTER_INIT_FS",
@@ -146,14 +148,10 @@ static void Sbc_Cli_PrintRegister(boolean bIsFailSafe, uint8 u8Addr, const char 
  */
 static void Sbc_Cli_ShowSummary(void)
 {
-    Sbc_InfoType xInfo;
-    Sbc_ResultType xResult;
     Sbc_fs26_RxFrameType xRx = {0};
     uint8 u8FaultCounter;
     const char *pcStage = "UNKNOWN";
 
-    (void)Sbc_GetInfo(&xInfo);
-    (void)Sbc_GetResult(&xResult);
     if (xInfo.eInitStage < (sizeof(apcInitStage) / sizeof(apcInitStage[0])))
     {
         pcStage = apcInitStage[xInfo.eInitStage];
@@ -303,7 +301,7 @@ static void Sbc_Cli_ShowFlags(void)
 }
 
 /*!
- * @brief       Show the summary plus the saved FS0B monitoring snapshot.
+ * @brief       Show the summary, latched shutdown reasons and FS0B snapshot.
  * @details     The FS0B latch and assertion reason are captured by the 500 ms task.
  *
  * @param[in]   void
@@ -313,14 +311,10 @@ static void Sbc_Cli_ShowFlags(void)
  */
 static void Sbc_Cli_ShowStatus(void)
 {
-    Sbc_InfoType xInfo;
-    Sbc_ResultType xResult;
-
     Sbc_Cli_ShowSummary();
+    (void)CLI_Printf("Shutdown reason: 0x%02X\r\n", (unsigned int)xInfo.u8ShutdownReason);
 
     /* Display the 500 ms monitor snapshot before reading the live flags. */
-    (void)Sbc_GetInfo(&xInfo);
-    (void)Sbc_GetResult(&xResult);
     (void)CLI_Printf("FS0B State: %s (latched=%u)\r\n", Sbc_Cli_SigStateName(xInfo.eFs0bAttr),
                      xInfo.bFs0bLatched);
     if (TRUE == xInfo.bFs0bLatched)
@@ -400,9 +394,10 @@ static const char *Sbc_Cli_ResetName(Mcu_ResetType eReason)
 static void Sbc_Cli_Wdg(const char *pcArgs)
 {
     Sbc_fs26_RxFrameType xRx = {0};
-    Sbc_InfoType xInfo;
     char acMode[CLI_ARG_MAX];
     Std_ReturnType eResult;
+    uint16 u16WdwDuration;
+    const char *pcWdgState = "UNKNOWN (read failed)";
 
     /* Optional mode switch: 'sbc wdg off|slow|fast'.
      * Switching FAST/SLOW -> OFF re-enters INIT_FS (Sbc_fs26_DisableWatchdog),
@@ -430,13 +425,18 @@ static void Sbc_Cli_Wdg(const char *pcArgs)
         (void)CLI_Printf("SetMode       : %s\r\n", Sbc_Cli_ResultName(eResult));
     }
 
-    (void)Sbc_GetInfo(&xInfo);
-    (void)CLI_Printf("WDG refresh  : flag %s, events %u\r\n",
-                     (TRUE == xInfo.bWdgFreshErr) ? "fail" : "ok", xInfo.u8WdgErrCnt);
+    if (E_OK == Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_WDW_DURATION_ADDR, &u16WdwDuration))
+    {
+        pcWdgState = ((u16WdwDuration & SBC_FS26_FS_WDW_PERIOD_MASK) ==
+                      SBC_FS26_FS_WDW_PERIOD_INFINITE) ? "OFF" : "ON";
+    }
+    (void)CLI_Printf("WDG         : %s\r\n", pcWdgState);
+
+    (void)CLI_Printf("WDG refresh  : flag %s, ErrCnt %u\r\n",
+                     (TRUE == xInfo.bWdgErr) ? "fail" : "ok", xInfo.u8WdgErrCnt);
     (void)CLI_Printf("SPI CRC      : %u consecutive, threshold hit %u\r\n",
                      xInfo.u8CrcErrCnt, xInfo.bCrcErrThresh);
-    (void)CLI_Printf("Fault counter: %u (shutdown req %u)\r\n",
-                     xInfo.u8FaultCounter, xInfo.bShutdownReq);
+    (void)CLI_Printf("Fault counter: %u\r\n", xInfo.u8FaultCounter);
 
     if (E_OK == Sbc_fs26_ReadRegister(TRUE, SBC_FS26_FS_GRL_FLAGS_ADDR, &xRx))
     {
@@ -484,15 +484,11 @@ static void Sbc_Cli_ResetClear(void)
 static void Sbc_Cli_ResetRead(void)
 {
     Sbc_fs26_RxFrameType xRx = {0};
-    Sbc_InfoType xInfo;
-    Sbc_ResultType xResult;
 
-    (void)Sbc_GetInfo(&xInfo);
-    (void)Sbc_GetResult(&xResult);
     (void)CLI_Printf("MCU boot reset: %s\r\n", Sbc_Cli_ResetName(xInfo.eMcuRstReason));
 
     /* Show the captured register only if the startup read succeeded. */
-    if (E_OK == xResult.eResetRead)
+    if (E_OK == xResult.eRegRead)
     {
         (void)CLI_Printf("Boot IOS1     : 0x%04X (RSTB_EVENT=%u EXT_RSTB=%u RSTB_DIAG=%u)\r\n",
                          xInfo.u16BootSafeIos1,
@@ -505,8 +501,7 @@ static void Sbc_Cli_ResetRead(void)
         (void)CLI_Printf("Boot IOS1     : read failed\r\n");
     }
     (void)CLI_Printf("RSTB State    : %s\r\n", Sbc_Cli_SigStateName(xInfo.eRstbAttr));
-    (void)CLI_Printf("Boot flag clear: %s\r\n", (E_OK == xResult.eResetRead) ?
-                     Sbc_Cli_ResultName(xResult.eRstbClear) : "skipped");
+    (void)CLI_Printf("Boot flag clear: %s\r\n", Sbc_Cli_ResultName(xResult.eRstbClear));
 
     /* Show FS_SAFE_IOS_1 in current runtime. */
     if (E_OK == Sbc_fs26_ReadRegister(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, &xRx))
@@ -794,6 +789,9 @@ static void Sbc_Cli_Version(void)
 void Sbc_Cli_Cmd(const char *argStr)
 {
     char acSub[CLI_ARG_MAX];
+
+    (void)Sbc_GetInfo(&xInfo);
+    (void)Sbc_GetResult(&xResult);
 
     if ((FALSE == Cli_ArgGet(argStr, 0U, acSub, CLI_ARG_MAX)) ||
         (TRUE == Cli_IsPrefix("info", acSub)))

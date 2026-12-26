@@ -33,6 +33,13 @@ extern "C" {
 #define SBC_FS0B_REASON_DEBUG_MODE      ((uint16)0x0040u)     /* FS_STATES.DBG_MODE         */
 #define SBC_FS0B_REASON_FS0B_SHORT      ((uint16)0x0080u)     /* FS_SAFE_IOS_1.FS0B_DIAG    */
 
+/* FS_GRL_FLAGS safety faults monitored after each watchdog refresh (SSR-SbcMon-003). */
+#define SBC_SAFETY_FAULT_MASK           ((uint16)(SBC_FS26_FS_FS_COM_G_MASK      | \
+                                                  SBC_FS26_FS_FS_WD_G_MASK       | \
+                                                  SBC_FS26_FS_FS_IO_G_MASK       | \
+                                                  SBC_FS26_FS_FS_REG_OVUV_G_MASK | \
+                                                  SBC_FS26_FS_FS_BIST_G_MASK))
+
 /* Watchdog service window [ms] extending the GPT deadline (FAST WDW period 256 ms). */
 #define SBC_WDG_REFRESH_TIMEOUT         (500U)
 /* Consecutive SPI CRC error cycles accepted before a warning (SSR-SbcMon-019). */
@@ -78,6 +85,21 @@ typedef enum
 } Sbc_SignalType;
 
 /*!
+ * @brief       System shutdown reasons. Each reason occupies one bit.
+ */
+typedef enum
+{
+    SBC_SHUTDOWN_NONE           = 0x00U,    /* No shutdown requested. */
+    SBC_SHUTDOWN_RESET_LIMIT    = 0x01U,    /* SSR-SbcMon-009: MCU reset count exceeds six. */
+    SBC_SHUTDOWN_DEBUG_MODE     = 0x02U,    /* SSR-SbcMon-012: SBC in Debug mode at startup. */
+    SBC_SHUTDOWN_RAIL           = 0x04U,    /* SSR-SbcMon-014: Critical MCU supply voltage deviation. */
+    SBC_SHUTDOWN_WDG_ERR_LIMIT  = 0x08U,    /* SSR-SbcMon-016: Watchdog error counter at its limit. */
+    SBC_SHUTDOWN_ABIST          = 0x10U,    /* SSR-SbcMon-018: SBC ABIST failure. */
+    SBC_SHUTDOWN_TEMPERATURE    = 0x20U,    /* SSR-SbcMon-020: Die temperature high for seven cycles. */
+    SBC_SHUTDOWN_FCCU           = 0x40U     /* SSR-SbcMon-017: Fatal MCU fault signaled via FCCU. */
+} Sbc_ShutdownType;
+
+/*!
  * @brief       FS26 startup and runtime monitoring information.
  * @details     Startup evidence is preserved when reset event flags are cleared.
  *              Read validity is reported by the corresponding Sbc_ResultType.
@@ -85,7 +107,6 @@ typedef enum
 typedef struct
 {
     Sbc_InitStageType       eInitStage;         /* Last attempted initialization stage. */
-    uint16                  u16FsStates;        /* Last successfully read FS_STATES during initialization. */
     uint8                   u8FaultCounter;     /* Fault error counter sampled before FS0B release. */
     Mcu_ResetType           eMcuRstReason;      /* MCU reset reason captured at startup. */
     uint16                  u16BootSafeIos1;    /* FS_SAFE_IOS_1 sampled before reset flags are cleared. */
@@ -94,12 +115,12 @@ typedef struct
     boolean                 bFs0bLatched;       /* An FS0B assertion was detected since MCU startup. */
     uint16                  u16Fs0bGrlFlags;    /* FS_GRL_FLAGS when FS0B is asserted. */
     uint16                  u16Fs0bReason;      /* FS0B Assert Reason from Register. */
-    boolean                 bWdgFreshErr;       /* Flag that watchdog refresh failed (SSR-SbcMon-003/015). */
+    uint16                  u16SafetyFault;     /* Latched FS_GRL_FLAGS faults after watchdog refresh (SSR-SbcMon-003). */
+    boolean                 bWdgErr;            /* A bad watchdog refresh was detected since startup. */
     uint8                   u8WdgErrCnt;        /* Device watchdog error counter snapshot, FS_I_WD_CFG.WD_ERR_CNT (SSR-SbcMon-016). */
-    uint32                  u32WdgFreshErrCnt;  /* Total bad watchdog refreshes, counted by the RTD notification (ISR context). */
     uint8                   u8CrcErrCnt;        /* Consecutive SPI CRC error cycles (SSR-SbcMon-019). */
     boolean                 bCrcErrThresh;      /* CRC error limit reached, warning pending. */
-    boolean                 bShutdownReq;       /* System shutdown request (SSR-SbcMon-016). */
+    uint8                   u8ShutdownReason;   /* Latched SBC shutdown reasons. */
 } Sbc_InfoType;
 
 /*!
@@ -109,9 +130,7 @@ typedef struct
 typedef struct
 {
     Std_ReturnType eSbcInit;        /* Result of the complete FS26 initialization. */
-    Std_ReturnType eStateRead;      /* Result of the last FS_STATES read during initialization. */
-    Std_ReturnType eFaultRead;      /* Result of the fault error counter read. */
-    Std_ReturnType eResetRead;      /* Result of the startup FS_SAFE_IOS_1 read. */
+    Std_ReturnType eRegRead;        /* Result of the register read since start-up. */
     Std_ReturnType eRstbClear;      /* Result of clearing RSTB, E_OK if none were set. */
     Std_ReturnType eFs0bClear;      /* Result of clearing FS0B, E_OK if none were set. */
 } Sbc_ResultType;
