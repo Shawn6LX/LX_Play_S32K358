@@ -25,6 +25,7 @@ static Sbc_InfoType Sbc_xInfo =
     .u8FaultCounter     = 0xFFU,
     .eMcuRstReason      = MCU_RESET_UNDEFINED,
     .u16BootSafeIos1    = 0U,
+    .eFccu              = SBC_FCCU_UNKNOWN,
     .eRstbAttr          = SBC_SIG_UNKNOWN,
     .eFs0bAttr          = SBC_SIG_UNKNOWN,
     .bFs0bLatched       = FALSE,
@@ -165,6 +166,38 @@ static void Sbc_Check_RSTB(void)
     {
         Sbc_xInfo.eRstbAttr = SBC_SIG_UNKNOWN;
     }
+}
+
+/*!
+ * @brief       Read the FS26 FCCU pair diagnostics at startup.
+ * @details     SSR-SbcMon-007: Use only FCCU12 to detect a pair fault. Capture
+ *              both real-time levels from the same FS_DIAG_SAFETY2 sample.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      E_OK:       No pair fault detected.
+ *              E_NOT_OK:   Register read failed or FCCU12 reported a fault.
+ */
+static Std_ReturnType Sbc_Check_FCCU(void)
+{
+    Std_ReturnType eResult = E_OK;
+    uint16 u16DiagSafety2 = 0U;
+
+    if (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_DIAG_SAFETY2_ADDR, &u16DiagSafety2))
+    {
+        Sbc_xInfo.eFccu = SBC_FCCU_UNKNOWN;
+        eResult = E_NOT_OK;
+    }
+
+    Sbc_xInfo.eFccu = (Sbc_FccuType)(u16DiagSafety2 & SBC_FCCU_DIAG_MASK);
+
+    if (SBC_FS26_FS_FCCU12_ERROR == (u16DiagSafety2 & SBC_FS26_FS_FCCU12_MASK))
+    {
+        eResult = E_NOT_OK;
+    }
+
+    return eResult;
 }
 
 /*!
@@ -437,7 +470,7 @@ static void Sbc_MainFunction_500ms(void)
 /*!
  * @brief       Initialize the FS26 and bring it into NORMAL_FS.
  * @details     Initialize the CDD, capture reset evidence, enter INIT_FS and let
- *              RTD configure the device. Verify FS0B release and the final state.
+ *              RTD configure the device and release FS0B. Confirm NORMAL_FS.
  *              The startup sequence is performed once per MCU boot.
  *
  * @param[in]   void
@@ -448,7 +481,7 @@ static void Sbc_MainFunction_500ms(void)
 void Sbc_Init(void)
 {
     Std_ReturnType eResult;
-    uint16 u16FsState;
+    Std_ReturnType eFccuResult;
     uint16 u16RegFsSt;
 
     /* Preserve the startup result and prevent repeated CDD initialization. */
@@ -483,45 +516,25 @@ void Sbc_Init(void)
      * After INIT_FS is closed these INIT registers are write-protected. */
     Wdg_43_fs26_Init(NULL);
 
-    /* RTD performs BIST checks, INIT register configuration, the first
-     * watchdog refresh, fault counter clearing and Debug mode exit.
-     */
+    /* SSR-SbcMon-007: RTD writes FS_I_SAFE_INPUTS in INIT_FS (pair mode,
+     * fault polarity 0/1, FS0B only) and releases FS0B after initialization. */
     Sbc_xInfo.eInitStage = SBC_INIT_DEVICE;
     eResult = Sbc_fs26_InitDevice();
 
-    /* SSR-SbcMon-018: capture ABIST results even if RTD initialization failed. */
-    if ((E_OK != Sbc_Check_ABIST()) || (E_OK != eResult))
-    {
-        return;
-    }
-
-    /* Open the FAST-mode WDG window before FS0B release. */
-    //(void)Wdg_43_fs26_SetMode(WDGIF_FAST_MODE);
-
-    Sbc_xInfo.eInitStage = SBC_INIT_CHECK_FS0B;
-    if (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_STATES_ADDR, &u16RegFsSt))
-    {
-        return;
-    }
-    u16FsState = u16RegFsSt & SBC_FS26_FS_FS_STATES_MASK;
-    eResult = Sbc_fs26_GetFaultErrorCounterValue(&Sbc_xInfo.u8FaultCounter);
-    if ((E_OK != eResult) ||
-        (0U != Sbc_xInfo.u8FaultCounter) ||
-        ((SBC_FS26_FS_FS_STATES_FS0B_ASSERT != u16FsState) &&
-         (SBC_FS26_FS_FS_STATES_NORMAL_FS != u16FsState)))
-    {
-        return;
-    }
-    /* RTD computes the release key and waits for FS0B to release. */
-        Sbc_xInfo.eInitStage = SBC_INIT_RELEASE;
-    eResult = Sbc_fs26_FsxbRelease(SBC_FS26_FS_FS0B);
-
-    if (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_STATES_ADDR, &u16RegFsSt))
+    /* SSR-SbcMon-007/018: Capture both ABIST and FCCU even if FS26 initialization failed. */
+    Sbc_xInfo.eInitStage = SBC_INIT_CHECK_FCCU;
+    eFccuResult = Sbc_Check_FCCU();
+    if ((E_OK != Sbc_Check_ABIST()) || (E_OK != eFccuResult) || (E_OK != eResult))
     {
         return;
     }
 
     Sbc_xInfo.eInitStage = SBC_INIT_CHECK_NORMAL;
+    if ((E_OK != Sbc_fs26_GetFaultErrorCounterValue(&Sbc_xInfo.u8FaultCounter)) ||
+        (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_STATES_ADDR, &u16RegFsSt)))
+    {
+        return;
+    }
 
     /* SSR-SbcMon-012: If SBC is in debug mode, MCU shall trigger system shutdown. */
     if (SBC_FS26_FS_DBG_MODE_DEBUG == (u16RegFsSt & SBC_FS26_FS_DBG_MODE_MASK))
@@ -530,7 +543,8 @@ void Sbc_Init(void)
         return;
     }
 
-    if (SBC_FS26_FS_FS_STATES_NORMAL_FS != (u16RegFsSt & SBC_FS26_FS_FS_STATES_MASK))
+    if ((0U != Sbc_xInfo.u8FaultCounter) ||
+        (SBC_FS26_FS_FS_STATES_NORMAL_FS != (u16RegFsSt & SBC_FS26_FS_FS_STATES_MASK)))
     {
         return;
     }
@@ -551,6 +565,12 @@ void Sbc_Init(void)
 void Sbc_MainFunction(void)
 {
     static uint8 u8ElapsedMs = 0U;
+
+    /* System startup skips the SBC driver if MCU FCCU initialization fails. */
+    if (SBC_INIT_IDLE == Sbc_xInfo.eInitStage)
+    {
+        return;
+    }
 
     u8ElapsedMs += 1U;
     Sbc_MainFunction_100ms();

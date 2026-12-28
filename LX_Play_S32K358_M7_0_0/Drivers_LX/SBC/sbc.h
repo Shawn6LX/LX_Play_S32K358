@@ -40,6 +40,22 @@ extern "C" {
                                                   SBC_FS26_FS_FS_REG_OVUV_G_MASK | \
                                                   SBC_FS26_FS_FS_BIST_G_MASK))
 
+/* Additional checks for the explicit CLI release command. */
+#define SBC_FCCU_CONFIG_MASK            ((uint16)(SBC_FS26_FS_FCCU_CFG_MASK           | \
+                                                  SBC_FS26_FS_FCCU12_FLT_POL_MASK    | \
+                                                  SBC_FS26_FS_FCCU12_FS_REACTION_MASK))
+#define SBC_FCCU_CONFIG_EXPECTED        ((uint16)(SBC_FS26_FS_FCCU_CFG_PAIR           | \
+                                                  SBC_FS26_FS_FCCU12_FLT_POL_0_1     | \
+                                                  SBC_FS26_FS_FCCU12_FS_REACTION_FS0B))
+
+/* FCCU pair fault and real-time levels in FS_DIAG_SAFETY2. */
+#define SBC_FCCU_DIAG_MASK              ((uint16)(SBC_FS26_FS_FCCU12_MASK             | \
+                                                  SBC_FS26_FS_FCCU1_RT_MASK          | \
+                                                  SBC_FS26_FS_FCCU2_RT_MASK))
+#define SBC_FCCU_DIAG_NORMAL            ((uint16)(SBC_FS26_FS_FCCU12_NO_ERROR         | \
+                                                  SBC_FS26_FS_FCCU1_RT_HIGH          | \
+                                                  SBC_FS26_FS_FCCU2_RT_LOW))
+
 /* Watchdog service window [ms] extending the GPT deadline (FAST WDW period 256 ms). */
 #define SBC_WDG_REFRESH_TIMEOUT         (500U)
 /* Consecutive SPI CRC error cycles accepted before a warning (SSR-SbcMon-019). */
@@ -67,9 +83,8 @@ typedef enum
     SBC_INIT_CHECK_RESET,       /* Check Reset Reason. */
     SBC_INIT_ENTER_INIT_FS,     /* Request the INIT_FS state. */
     SBC_INIT_DEVICE,            /* Initialize the FS26 device. */
-    SBC_INIT_CHECK_FS0B,        /* Check state, fault error counter and Debug mode. */
-    SBC_INIT_RELEASE,           /* Request and verify FS0B release. */
-    SBC_INIT_CHECK_NORMAL,      /* Confirm NORMAL_FS and Debug mode exit. */
+    SBC_INIT_CHECK_FCCU,        /* Read the FCCU pair fault and both pin levels. */
+    SBC_INIT_CHECK_NORMAL,      /* Check the fault counter, Debug mode and NORMAL_FS. */
     SBC_INIT_DONE               /* FS26 initialization completed successfully. */
 } Sbc_InitStageType;
 
@@ -83,6 +98,23 @@ typedef enum
     SBC_SIG_ASSERTED,           /* signal is active (active-low => low level). */
     SBC_SIG_NOT_ASSERTED        /* signal is inactive (high level). */
 } Sbc_SignalType;
+
+/*!
+ * @brief       FS_DIAG_SAFETY2 masked by SBC_FCCU_DIAG_MASK (SSR-SbcMon-007).
+ * @details     Bit 7 is the pair fault. Bits 4/3 are the sampled FCCU1/2 levels.
+ */
+typedef enum
+{
+    SBC_FCCU_NO_FAULT_00      = 0x00U,
+    SBC_FCCU_NO_FAULT_01      = 0x08U,
+    SBC_FCCU_NO_FAULT_10      = 0x10U,    /* Expected levels for polarity 0/1. */
+    SBC_FCCU_NO_FAULT_11      = 0x18U,
+    SBC_FCCU_FAULT_FCCU1_LOW  = 0x80U,    /* 0/0: FCCU1 low. */
+    SBC_FCCU_FAULT_BOTH       = 0x88U,    /* 0/1: both fault levels active. */
+    SBC_FCCU_FAULT_LATCHED    = 0x90U,    /* 1/0: fault latched, levels normal. */
+    SBC_FCCU_FAULT_FCCU2_HIGH = 0x98U,    /* 1/1: FCCU2 high. */
+    SBC_FCCU_UNKNOWN          = 0xFFU     /* Not sampled or SPI read failed. */
+} Sbc_FccuType;
 
 /*!
  * @brief       System shutdown reasons. Each reason occupies one bit.
@@ -107,9 +139,10 @@ typedef enum
 typedef struct
 {
     Sbc_InitStageType       eInitStage;         /* Last attempted initialization stage. */
-    uint8                   u8FaultCounter;     /* Fault error counter sampled before FS0B release. */
+    uint8                   u8FaultCounter;     /* Fault error counter sampled after RTD initialization. */
     Mcu_ResetType           eMcuRstReason;      /* MCU reset reason captured at startup. */
     uint16                  u16BootSafeIos1;    /* FS_SAFE_IOS_1 sampled before reset flags are cleared. */
+    Sbc_FccuType            eFccu;              /* FCCU pair status and pin levels at startup. */
     Sbc_SignalType          eRstbAttr;          /* Signal RSTB attribution. */
     Sbc_SignalType          eFs0bAttr;          /* Current Signal FS0B attribution. */
     boolean                 bFs0bLatched;       /* An FS0B assertion was detected since MCU startup. */
@@ -139,7 +172,7 @@ typedef struct
 ==================================================================================================*/
 /*!
  * @brief       Initialize the FS26 and bring it into NORMAL_FS.
- * @details     Call once after the MCU, OsIf and SPI drivers have been initialized.
+ * @details     Call once after MCU, OsIf, SPI and FCCU initialization.
  *              Records the attempted stage and initialization result.
  *
  * @param[in]   void

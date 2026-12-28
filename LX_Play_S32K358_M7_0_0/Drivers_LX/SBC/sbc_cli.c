@@ -24,7 +24,7 @@ static Sbc_ResultType xResult;
 static const char * const apcInitStage[] =
 {
     "IDLE", "DRIVER", "CHECK_RESET", "ENTER_INIT_FS",
-    "DEVICE", "CHECK_FS0B", "RELEASE", "CHECK_NORMAL", "DONE"
+    "DEVICE", "CHECK_FCCU", "CHECK_NORMAL", "DONE"
 };
 
 static const char *Sbc_Cli_ResultName(Std_ReturnType eResult)
@@ -382,6 +382,32 @@ static const char *Sbc_Cli_ResetName(Mcu_ResetType eReason)
 
 
 /*!
+ * @brief       Check the FCCU pair before a CLI request to release FS0B.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      E_OK:       FS0B released.
+ *              E_NOT_OK:   Initialization, FCCU check or FS0B release failed.
+ */
+static Std_ReturnType Sbc_Cli_ReleaseFS0B(void)
+{
+    uint16 u16SafeInputs = 0U;
+    uint16 u16DiagSafety2 = 0U;
+
+    if ((E_OK != xResult.eSbcInit) ||
+        (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_I_SAFE_INPUTS_ADDR, &u16SafeInputs)) ||
+        (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_DIAG_SAFETY2_ADDR, &u16DiagSafety2)) ||
+        (SBC_FCCU_CONFIG_EXPECTED != (u16SafeInputs & SBC_FCCU_CONFIG_MASK)) ||
+        (SBC_FCCU_DIAG_NORMAL != (u16DiagSafety2 & SBC_FCCU_DIAG_MASK)))
+    {
+        return E_NOT_OK;
+    }
+
+    return Sbc_fs26_FsxbRelease(SBC_FS26_FS_FS0B);
+}
+
+/*!
  * @brief       Show the watchdog refresh, SPI CRC and fault counter monitoring.
  * @details     SSR-SbcMon-003/015/016/019: reports the counters latched by the
  *              cyclic supervision and the live FS_GRL_FLAGS.
@@ -400,9 +426,7 @@ static void Sbc_Cli_Wdg(const char *pcArgs)
     const char *pcWdgState = "UNKNOWN (read failed)";
 
     /* Optional mode switch: 'sbc wdg off|slow|fast'.
-     * Switching FAST/SLOW -> OFF re-enters INIT_FS (Sbc_fs26_DisableWatchdog),
-     * asserts FS0B/FS1B briefly and returns to NORMAL by itself; only send the
-     * command while the CPU is running, then set breakpoints freely. */
+     * OFF re-enters INIT_FS. RTD handles the configured FS0B release. */
     if (TRUE == Cli_ArgGet(pcArgs, 1U, acMode, CLI_ARG_MAX))
     {
         if (TRUE == Cli_IsPrefix("off", acMode))
@@ -793,6 +817,12 @@ void Sbc_Cli_Cmd(const char *argStr)
     (void)Sbc_GetInfo(&xInfo);
     (void)Sbc_GetResult(&xResult);
 
+    if (SBC_INIT_IDLE == xInfo.eInitStage)
+    {
+        (void)CLI_Printf("SBC driver not started. Check MCU FCCU initialization.\r\n");
+        return;
+    }
+
     if ((FALSE == Cli_ArgGet(argStr, 0U, acSub, CLI_ARG_MAX)) ||
         (TRUE == Cli_IsPrefix("info", acSub)))
     {
@@ -821,7 +851,7 @@ void Sbc_Cli_Cmd(const char *argStr)
     else if (TRUE == Cli_IsPrefix("release", acSub))
     {
         (void)CLI_Printf("Release FS0B  : %s\r\n",
-                         Sbc_Cli_ResultName(Sbc_fs26_FsxbRelease(SBC_FS26_FS_FS0B)));
+                         Sbc_Cli_ResultName(Sbc_Cli_ReleaseFS0B()));
     }
     else if (TRUE == Cli_IsEqual("rd", acSub))
     {

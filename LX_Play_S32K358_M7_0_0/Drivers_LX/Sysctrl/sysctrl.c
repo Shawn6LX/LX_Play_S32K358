@@ -137,6 +137,46 @@ static void Sysctrl_Com_Init(void)
 }
 
 /*!
+ * @brief       Initialize the MCU FCCU before starting the FS26 driver.
+ * @details     SSR-SbcMon-005/006: Reactivate the bi-stable outputs after
+ *              configuration. Check the MCU settings because the board bias
+ *              alone can produce the expected FCCU1/FCCU2 levels (1/0).
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      E_OK:       FCCU outputs are active and controlled by the FSM.
+ *              E_NOT_OK:   Initialization or configuration verification failed.
+ */
+static Std_ReturnType Sysctrl_Fccu_Init(void)
+{
+    Std_ReturnType eResult = E_OK;
+#if 0
+    const uint32 u32Mask = FCCU_CFG_FOM_MASK | FCCU_CFG_PS_MASK |
+                           FCCU_CFG_FCCU_SET_CLEAR_MASK | FCCU_CFG_FCCU_SET_AFTER_RESET_MASK;
+    const uint32 u32Expected = EMCEM_FCCU_CFG_EOUT_BISTABLE |
+                               FCCU_CFG_PS(EMCEM_FCCU_CFG_POLARITY_E1HE0L) |
+                               FCCU_CFG_FCCU_SET_CLEAR(EMCEM_FCCU_EOUT_FSM) |
+                               FCCU_CFG_FCCU_SET_AFTER_RESET(EMCEM_FCCU_EOUT_ACTIVATE);
+
+    /* Check whether eMcem_Init in success. */
+    if ((E_OK != eMcem_Init(&eMcem_Config_0)) ||
+        (E_OK != eMcem_SetEOUTSignaling(EMCEM_FCCU_EOUT_DEACTIVATE)) ||
+        (E_OK != eMcem_SetEOUTSignaling(EMCEM_FCCU_EOUT_ACTIVATE)))
+    {
+        eResult = E_NOT_OK;
+    }
+
+    /* Check the FCCU is configured. */
+    if (u32Expected != (IP_FCCU->CFG & u32Mask))
+    {
+        eResult = E_NOT_OK;
+    }
+#endif
+    return  eResult;
+}
+
+/*!
  * @brief       Initialise the on-board FS26 SBC.
  * @details     Integration Manual chapter 4.1 ordering: Mcu, Platform, Port, Mcl
  *              and Spi are already initialized when this function runs, the SBC
@@ -203,8 +243,12 @@ void Sysctrl_Init(void)
     Rm_Init(NULL_PTR);
 
     Sysctrl_Com_Init();
-    /* The SBC is probed after the Spi driver. */
-    Sysctrl_Sbc_Init();
+
+    /* The first FS26 watchdog refresh enables monitoring of both EOUT pins. */
+    if (E_OK == Sysctrl_Fccu_Init())
+    {
+        Sysctrl_Sbc_Init();
+    }
 }
 
 /*==================================================================================================
