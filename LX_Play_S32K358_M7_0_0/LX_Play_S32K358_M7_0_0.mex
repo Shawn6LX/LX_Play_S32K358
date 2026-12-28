@@ -575,6 +575,31 @@
                   <data type="Version">1.0.0</data>
                </feature>
             </dependency>
+            <dependency resourceType="SWComponent" resourceId="platform.driver.emcem" description="工具链/IDE工程中未找到EMCEM Driver。工程不会被编译！" problem_level="2" source="Peripherals">
+               <feature name="enabled" evaluation="equal">
+                  <data type="Boolean">true</data>
+               </feature>
+            </dependency>
+            <dependency resourceType="SWComponent" resourceId="platform.driver.emcem" description="工具链/IDE工程不支持EMCEM Driver版本。所需值: ${required_value}, 实际值: ${actual_value}. 工程可能没有被正确编译。" problem_level="1" source="Peripherals">
+               <feature name="version" evaluation="equivalent">
+                  <data type="Version">1.0.6</data>
+               </feature>
+            </dependency>
+            <dependency resourceType="SWComponent" resourceId="platform.driver.safetybase" description="工具链/IDE工程中未找到SAFETYBASE Driver。工程不会被编译！" problem_level="2" source="Peripherals">
+               <feature name="enabled" evaluation="equal">
+                  <data type="Boolean">true</data>
+               </feature>
+            </dependency>
+            <dependency resourceType="SWComponent" resourceId="platform.driver.safetybase" description="工具链/IDE工程不支持SAFETYBASE Driver版本。所需值: ${required_value}, 实际值: ${actual_value}. 工程可能没有被正确编译。" problem_level="1" source="Peripherals">
+               <feature name="version" evaluation="equivalent">
+                  <data type="Version">1.0.6</data>
+               </feature>
+            </dependency>
+            <dependency resourceType="Tool" resourceId="Clocks" description="外围设备工具需要 Clocks 工具，但它已被禁用。" problem_level="2" source="Peripherals">
+               <feature name="enabled" evaluation="equal">
+                  <data>true</data>
+               </feature>
+            </dependency>
          </dependencies>
          <generated_project_files>
             <file path="board/Siul2_Port_Ip_Cfg.c" update_enabled="true"/>
@@ -691,6 +716,7 @@
             <file path="generate/include/Rtc_Ip_Cfg.h" update_enabled="true"/>
             <file path="generate/include/Rtc_Ip_Cfg_Defines.h" update_enabled="true"/>
             <file path="generate/include/Rtc_Ip_PBcfg.h" update_enabled="true"/>
+            <file path="generate/include/SafetyBase_Cfg.h" update_enabled="true"/>
             <file path="generate/include/Sema42_Ip_Cfg_Defines.h" update_enabled="true"/>
             <file path="generate/include/Siul2_Dio_Ip_Cfg.h" update_enabled="true"/>
             <file path="generate/include/Siul2_Icu_Ip_Cfg.h" update_enabled="true"/>
@@ -730,6 +756,7 @@
             <file path="generate/include/Xrdc_Ip_Cfg.h" update_enabled="true"/>
             <file path="generate/include/Xrdc_Ip_Cfg_Defines.h" update_enabled="true"/>
             <file path="generate/include/Xrdc_Ip_PBcfg.h" update_enabled="true"/>
+            <file path="generate/include/eMcem_Cfg.h" update_enabled="true"/>
             <file path="generate/include/modules.h" update_enabled="true"/>
             <file path="generate/report.html" update_enabled="true"/>
             <file path="generate/src/Axbs_Ip_PBcfg.c" update_enabled="true"/>
@@ -784,6 +811,7 @@
             <file path="generate/src/Ram_Ip_Cfg.c" update_enabled="true"/>
             <file path="generate/src/Ram_Ip_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/Rtc_Ip_PBcfg.c" update_enabled="true"/>
+            <file path="generate/src/SafetyBase_Cfg.c" update_enabled="true"/>
             <file path="generate/src/Siul2_Icu_Ip_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/Siul2_Port_Ip_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/Spi_Ipw_PBcfg.c" update_enabled="true"/>
@@ -801,6 +829,7 @@
             <file path="generate/src/Xbic_Ip_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/Xrdc_Ip_Cfg.c" update_enabled="true"/>
             <file path="generate/src/Xrdc_Ip_PBcfg.c" update_enabled="true"/>
+            <file path="generate/src/eMcem_Cfg.c" update_enabled="true"/>
          </generated_project_files>
          <peripherals_profile>
             <processor_version>0.0.0</processor_version>
@@ -10474,6 +10503,1097 @@
                            <setting name="SwMinorVersion" value="0"/>
                            <setting name="SwPatchVersion" value="0"/>
                            <setting name="VendorApiInfix" value="fs26"/>
+                        </struct>
+                     </config_set>
+                  </instance>
+                  <instance name="eMCEM_1" uuid="abdffa0a-5c37-46b2-9d97-73abeb9c2d73" type="eMcem" type_id="eMcem" mode="general" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
+                     <config_set name="emcem_config">
+                        <struct name="General">
+                           <struct name="eMcemGeneralSettings">
+                              <setting name="ExtendedDiagnosticsEnabled" value="false"/>
+                              <setting name="FccuFaultStatisticsEnabled" value="true"/>
+                              <setting name="FccuDebugModeEnabled" value="false"/>
+                           </struct>
+                        </struct>
+                        <array name="eMcemConfigSet">
+                           <struct name="0">
+                              <setting name="FccuFaultTimeout" value="65535"/>
+                              <setting name="FccuDeltaT" value="0"/>
+                              <setting name="eMcemTminCounterMethod" value="EMCEM_FCCU_EOUT_TMIN_USE_OSIF_COUNTER_DUMMY"/>
+                              <setting name="FccuTminDummyCounterMethodCount" value="50"/>
+                              <setting name="FccuConfigTimeout" value="5"/>
+                              <setting name="FccuEoutFaultOutputMode" value="2"/>
+                              <setting name="FccuCfgToIrqEnabled" value="false"/>
+                              <setting name="FccuCfgToNotificationAPI" value="NULL_PTR"/>
+                              <setting name="FccuCfgLockType" value="EMCEM_NO_LOCK"/>
+                              <setting name="FccuEoutSwitchingMode" value="false"/>
+                              <setting name="FccuEoutPolaritySelection" value="false"/>
+                              <setting name="FccuEoutState" value="false"/>
+                              <setting name="FccuEoutControlMode" value="0"/>
+                              <setting name="FccuEoutConfigIndicationMode" value="false"/>
+                              <setting name="FccuNmiNotificationAPI" value="NULL_PTR"/>
+                              <setting name="ErmIsrNotificationAPI" value="NULL_PTR"/>
+                              <array name="FaultMap">
+                                 <struct name="0">
+                                    <setting name="SignalsList" value="0"/>
+                                    <setting name="FaultNcfE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="NULL_PTR"/>
+                                    <setting name="FaultNcfCfg" value="1"/>
+                                    <setting name="FaultNcfsCfg" value="1"/>
+                                    <setting name="FaultNcfToE" value="false"/>
+                                    <setting name="FaultAlarmEn" value="false"/>
+                                    <setting name="FaultNmiEn" value="false"/>
+                                    <setting name="FaultEoutSigEn" value="true"/>
+                                 </struct>
+                                 <struct name="1">
+                                    <setting name="SignalsList" value="1"/>
+                                    <setting name="FaultNcfE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="NULL_PTR"/>
+                                    <setting name="FaultNcfCfg" value="1"/>
+                                    <setting name="FaultNcfsCfg" value="1"/>
+                                    <setting name="FaultNcfToE" value="false"/>
+                                    <setting name="FaultAlarmEn" value="false"/>
+                                    <setting name="FaultNmiEn" value="false"/>
+                                    <setting name="FaultEoutSigEn" value="true"/>
+                                 </struct>
+                                 <struct name="2">
+                                    <setting name="SignalsList" value="2"/>
+                                    <setting name="FaultNcfE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="NULL_PTR"/>
+                                    <setting name="FaultNcfCfg" value="1"/>
+                                    <setting name="FaultNcfsCfg" value="1"/>
+                                    <setting name="FaultNcfToE" value="false"/>
+                                    <setting name="FaultAlarmEn" value="false"/>
+                                    <setting name="FaultNmiEn" value="false"/>
+                                    <setting name="FaultEoutSigEn" value="true"/>
+                                 </struct>
+                                 <struct name="3">
+                                    <setting name="SignalsList" value="3"/>
+                                    <setting name="FaultNcfE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="NULL_PTR"/>
+                                    <setting name="FaultNcfCfg" value="1"/>
+                                    <setting name="FaultNcfsCfg" value="1"/>
+                                    <setting name="FaultNcfToE" value="false"/>
+                                    <setting name="FaultAlarmEn" value="false"/>
+                                    <setting name="FaultNmiEn" value="false"/>
+                                    <setting name="FaultEoutSigEn" value="true"/>
+                                 </struct>
+                                 <struct name="4">
+                                    <setting name="SignalsList" value="4"/>
+                                    <setting name="FaultNcfE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="NULL_PTR"/>
+                                    <setting name="FaultNcfCfg" value="1"/>
+                                    <setting name="FaultNcfsCfg" value="0"/>
+                                    <setting name="FaultNcfToE" value="true"/>
+                                    <setting name="FaultAlarmEn" value="true"/>
+                                    <setting name="FaultNmiEn" value="true"/>
+                                    <setting name="FaultEoutSigEn" value="true"/>
+                                 </struct>
+                                 <struct name="5">
+                                    <setting name="SignalsList" value="5"/>
+                                    <setting name="FaultNcfE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="NULL_PTR"/>
+                                    <setting name="FaultNcfCfg" value="1"/>
+                                    <setting name="FaultNcfsCfg" value="0"/>
+                                    <setting name="FaultNcfToE" value="true"/>
+                                    <setting name="FaultAlarmEn" value="true"/>
+                                    <setting name="FaultNmiEn" value="true"/>
+                                    <setting name="FaultEoutSigEn" value="true"/>
+                                 </struct>
+                                 <struct name="6">
+                                    <setting name="SignalsList" value="6"/>
+                                    <setting name="FaultNcfE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="NULL_PTR"/>
+                                    <setting name="FaultNcfCfg" value="1"/>
+                                    <setting name="FaultNcfsCfg" value="0"/>
+                                    <setting name="FaultNcfToE" value="true"/>
+                                    <setting name="FaultAlarmEn" value="true"/>
+                                    <setting name="FaultNmiEn" value="true"/>
+                                    <setting name="FaultEoutSigEn" value="true"/>
+                                 </struct>
+                                 <struct name="7">
+                                    <setting name="SignalsList" value="7"/>
+                                    <setting name="FaultNcfE" value="false"/>
+                                    <setting name="FaultAlarmHandler" value="NULL_PTR"/>
+                                    <setting name="FaultNcfCfg" value="1"/>
+                                    <setting name="FaultNcfsCfg" value="0"/>
+                                    <setting name="FaultNcfToE" value="false"/>
+                                    <setting name="FaultAlarmEn" value="false"/>
+                                    <setting name="FaultNmiEn" value="false"/>
+                                    <setting name="FaultEoutSigEn" value="true"/>
+                                 </struct>
+                              </array>
+                              <array name="DCMFaultMap">
+                                 <struct name="0">
+                                    <setting name="SignalsList" value="0"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="1">
+                                    <setting name="SignalsList" value="1"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="2">
+                                    <setting name="SignalsList" value="2"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="3">
+                                    <setting name="SignalsList" value="3"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="4">
+                                    <setting name="SignalsList" value="4"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="5">
+                                    <setting name="SignalsList" value="5"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="6">
+                                    <setting name="SignalsList" value="6"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="7">
+                                    <setting name="SignalsList" value="7"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="8">
+                                    <setting name="SignalsList" value="8"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="9">
+                                    <setting name="SignalsList" value="9"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="10">
+                                    <setting name="SignalsList" value="10"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="11">
+                                    <setting name="SignalsList" value="11"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="12">
+                                    <setting name="SignalsList" value="12"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="13">
+                                    <setting name="SignalsList" value="13"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="14">
+                                    <setting name="SignalsList" value="14"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="15">
+                                    <setting name="SignalsList" value="15"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="16">
+                                    <setting name="SignalsList" value="16"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="17">
+                                    <setting name="SignalsList" value="17"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="18">
+                                    <setting name="SignalsList" value="18"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="19">
+                                    <setting name="SignalsList" value="19"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="20">
+                                    <setting name="SignalsList" value="20"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="21">
+                                    <setting name="SignalsList" value="21"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="22">
+                                    <setting name="SignalsList" value="22"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="23">
+                                    <setting name="SignalsList" value="23"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="24">
+                                    <setting name="SignalsList" value="24"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="25">
+                                    <setting name="SignalsList" value="25"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="26">
+                                    <setting name="SignalsList" value="26"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="27">
+                                    <setting name="SignalsList" value="27"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="28">
+                                    <setting name="SignalsList" value="28"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="29">
+                                    <setting name="SignalsList" value="29"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="30">
+                                    <setting name="SignalsList" value="30"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="31">
+                                    <setting name="SignalsList" value="31"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="32">
+                                    <setting name="SignalsList" value="32"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="33">
+                                    <setting name="SignalsList" value="33"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="34">
+                                    <setting name="SignalsList" value="34"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="35">
+                                    <setting name="SignalsList" value="35"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="36">
+                                    <setting name="SignalsList" value="36"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="37">
+                                    <setting name="SignalsList" value="37"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="38">
+                                    <setting name="SignalsList" value="38"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="39">
+                                    <setting name="SignalsList" value="39"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="40">
+                                    <setting name="SignalsList" value="40"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="41">
+                                    <setting name="SignalsList" value="41"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="42">
+                                    <setting name="SignalsList" value="42"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="43">
+                                    <setting name="SignalsList" value="43"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="44">
+                                    <setting name="SignalsList" value="44"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="45">
+                                    <setting name="SignalsList" value="45"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="46">
+                                    <setting name="SignalsList" value="46"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="47">
+                                    <setting name="SignalsList" value="47"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="48">
+                                    <setting name="SignalsList" value="48"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="49">
+                                    <setting name="SignalsList" value="49"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="50">
+                                    <setting name="SignalsList" value="50"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="51">
+                                    <setting name="SignalsList" value="51"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="52">
+                                    <setting name="SignalsList" value="52"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="53">
+                                    <setting name="SignalsList" value="53"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="54">
+                                    <setting name="SignalsList" value="54"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="55">
+                                    <setting name="SignalsList" value="55"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="56">
+                                    <setting name="SignalsList" value="56"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="57">
+                                    <setting name="SignalsList" value="57"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="58">
+                                    <setting name="SignalsList" value="58"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="59">
+                                    <setting name="SignalsList" value="59"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="60">
+                                    <setting name="SignalsList" value="60"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="61">
+                                    <setting name="SignalsList" value="61"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="62">
+                                    <setting name="SignalsList" value="62"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="63">
+                                    <setting name="SignalsList" value="63"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="64">
+                                    <setting name="SignalsList" value="64"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="65">
+                                    <setting name="SignalsList" value="65"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="66">
+                                    <setting name="SignalsList" value="66"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="67">
+                                    <setting name="SignalsList" value="67"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="68">
+                                    <setting name="SignalsList" value="68"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="69">
+                                    <setting name="SignalsList" value="69"/>
+                                    <setting name="DCMFaultE" value="false"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="70">
+                                    <setting name="SignalsList" value="70"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="71">
+                                    <setting name="SignalsList" value="71"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="72">
+                                    <setting name="SignalsList" value="72"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="73">
+                                    <setting name="SignalsList" value="73"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="74">
+                                    <setting name="SignalsList" value="74"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="75">
+                                    <setting name="SignalsList" value="75"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="76">
+                                    <setting name="SignalsList" value="76"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="77">
+                                    <setting name="SignalsList" value="77"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="78">
+                                    <setting name="SignalsList" value="78"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="79">
+                                    <setting name="SignalsList" value="79"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="80">
+                                    <setting name="SignalsList" value="80"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="81">
+                                    <setting name="SignalsList" value="81"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="82">
+                                    <setting name="SignalsList" value="82"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="83">
+                                    <setting name="SignalsList" value="83"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="84">
+                                    <setting name="SignalsList" value="84"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="85">
+                                    <setting name="SignalsList" value="85"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="86">
+                                    <setting name="SignalsList" value="86"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="87">
+                                    <setting name="SignalsList" value="87"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="88">
+                                    <setting name="SignalsList" value="88"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="89">
+                                    <setting name="SignalsList" value="89"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="90">
+                                    <setting name="SignalsList" value="90"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="91">
+                                    <setting name="SignalsList" value="91"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="92">
+                                    <setting name="SignalsList" value="92"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="93">
+                                    <setting name="SignalsList" value="93"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="94">
+                                    <setting name="SignalsList" value="94"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="95">
+                                    <setting name="SignalsList" value="95"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="96">
+                                    <setting name="SignalsList" value="96"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="97">
+                                    <setting name="SignalsList" value="97"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="98">
+                                    <setting name="SignalsList" value="98"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="99">
+                                    <setting name="SignalsList" value="99"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="100">
+                                    <setting name="SignalsList" value="100"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="101">
+                                    <setting name="SignalsList" value="101"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="102">
+                                    <setting name="SignalsList" value="102"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="103">
+                                    <setting name="SignalsList" value="103"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="104">
+                                    <setting name="SignalsList" value="104"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="105">
+                                    <setting name="SignalsList" value="105"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="106">
+                                    <setting name="SignalsList" value="106"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="107">
+                                    <setting name="SignalsList" value="107"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="108">
+                                    <setting name="SignalsList" value="108"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="109">
+                                    <setting name="SignalsList" value="109"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="110">
+                                    <setting name="SignalsList" value="110"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="111">
+                                    <setting name="SignalsList" value="111"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="112">
+                                    <setting name="SignalsList" value="112"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="113">
+                                    <setting name="SignalsList" value="113"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="114">
+                                    <setting name="SignalsList" value="114"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="115">
+                                    <setting name="SignalsList" value="115"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="116">
+                                    <setting name="SignalsList" value="116"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="117">
+                                    <setting name="SignalsList" value="117"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="118">
+                                    <setting name="SignalsList" value="118"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="119">
+                                    <setting name="SignalsList" value="119"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="120">
+                                    <setting name="SignalsList" value="120"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="121">
+                                    <setting name="SignalsList" value="121"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="122">
+                                    <setting name="SignalsList" value="122"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="123">
+                                    <setting name="SignalsList" value="123"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="124">
+                                    <setting name="SignalsList" value="124"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="125">
+                                    <setting name="SignalsList" value="125"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="126">
+                                    <setting name="SignalsList" value="126"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="127">
+                                    <setting name="SignalsList" value="127"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="128">
+                                    <setting name="SignalsList" value="128"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="129">
+                                    <setting name="SignalsList" value="129"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="130">
+                                    <setting name="SignalsList" value="130"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="131">
+                                    <setting name="SignalsList" value="131"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="132">
+                                    <setting name="SignalsList" value="132"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="133">
+                                    <setting name="SignalsList" value="133"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="134">
+                                    <setting name="SignalsList" value="134"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="135">
+                                    <setting name="SignalsList" value="135"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="136">
+                                    <setting name="SignalsList" value="136"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="137">
+                                    <setting name="SignalsList" value="137"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="138">
+                                    <setting name="SignalsList" value="138"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="139">
+                                    <setting name="SignalsList" value="139"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="140">
+                                    <setting name="SignalsList" value="140"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="141">
+                                    <setting name="SignalsList" value="141"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="142">
+                                    <setting name="SignalsList" value="142"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="143">
+                                    <setting name="SignalsList" value="143"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="144">
+                                    <setting name="SignalsList" value="144"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="145">
+                                    <setting name="SignalsList" value="145"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="146">
+                                    <setting name="SignalsList" value="146"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="147">
+                                    <setting name="SignalsList" value="147"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="148">
+                                    <setting name="SignalsList" value="148"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="149">
+                                    <setting name="SignalsList" value="149"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="150">
+                                    <setting name="SignalsList" value="150"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="151">
+                                    <setting name="SignalsList" value="151"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="152">
+                                    <setting name="SignalsList" value="152"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="153">
+                                    <setting name="SignalsList" value="153"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="154">
+                                    <setting name="SignalsList" value="154"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="155">
+                                    <setting name="SignalsList" value="155"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="156">
+                                    <setting name="SignalsList" value="156"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="157">
+                                    <setting name="SignalsList" value="157"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="158">
+                                    <setting name="SignalsList" value="158"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="159">
+                                    <setting name="SignalsList" value="159"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="160">
+                                    <setting name="SignalsList" value="160"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="161">
+                                    <setting name="SignalsList" value="161"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="162">
+                                    <setting name="SignalsList" value="162"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="163">
+                                    <setting name="SignalsList" value="163"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="164">
+                                    <setting name="SignalsList" value="164"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="165">
+                                    <setting name="SignalsList" value="165"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="166">
+                                    <setting name="SignalsList" value="166"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="167">
+                                    <setting name="SignalsList" value="167"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="168">
+                                    <setting name="SignalsList" value="168"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="169">
+                                    <setting name="SignalsList" value="169"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="170">
+                                    <setting name="SignalsList" value="170"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="171">
+                                    <setting name="SignalsList" value="171"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="172">
+                                    <setting name="SignalsList" value="172"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="173">
+                                    <setting name="SignalsList" value="173"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="174">
+                                    <setting name="SignalsList" value="174"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="175">
+                                    <setting name="SignalsList" value="175"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="176">
+                                    <setting name="SignalsList" value="176"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="177">
+                                    <setting name="SignalsList" value="177"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="178">
+                                    <setting name="SignalsList" value="178"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="179">
+                                    <setting name="SignalsList" value="179"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="180">
+                                    <setting name="SignalsList" value="180"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="181">
+                                    <setting name="SignalsList" value="181"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="182">
+                                    <setting name="SignalsList" value="182"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="183">
+                                    <setting name="SignalsList" value="183"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="184">
+                                    <setting name="SignalsList" value="184"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="185">
+                                    <setting name="SignalsList" value="185"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="186">
+                                    <setting name="SignalsList" value="186"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="187">
+                                    <setting name="SignalsList" value="187"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="188">
+                                    <setting name="SignalsList" value="188"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="189">
+                                    <setting name="SignalsList" value="189"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="190">
+                                    <setting name="SignalsList" value="190"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                                 <struct name="191">
+                                    <setting name="SignalsList" value="191"/>
+                                    <setting name="DCMFaultE" value="true"/>
+                                    <setting name="FaultAlarmHandler" value="eMcemDefaultAlarmHandler"/>
+                                 </struct>
+                              </array>
+                              <array name="ERMFaultMap"/>
+                           </struct>
+                        </array>
+                     </config_set>
+                  </instance>
+                  <instance name="SafetyBase" uuid="a3303805-55ea-4249-ac03-3bdf1bbcb56f" type="SafetyBase" type_id="SafetyBase" mode="general" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
+                     <config_set name="safetybase_config">
+                        <struct name="General">
+                           <setting name="PmicType" value="FS26XX"/>
                         </struct>
                      </config_set>
                   </instance>
