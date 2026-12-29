@@ -69,6 +69,7 @@ static void Sbc_Cli_Help(void)
 {
     (void)CLI_Printf("  sbc info          - initialization, state and device config\r\n");
     (void)CLI_Printf("  sbc status        - current state, fault counter and diagnostics\r\n");
+    (void)CLI_Printf("  sbc scheck        - startup safety self-check results\r\n");
     (void)CLI_Printf("  sbc flags         - fail-safe, SPI, voltage and temperature flags\r\n");
     (void)CLI_Printf("  sbc fault         - fault error counter and limit\r\n");
     (void)CLI_Printf("  sbc wdg [off|slow|fast] - refresh/fault info, or switch WDG mode\r\n");
@@ -378,6 +379,59 @@ static const char *Sbc_Cli_ResetName(Mcu_ResetType eReason)
         case MCU_RESET_UNDEFINED:       return "unknown";
         default:                        return "other";
     }
+}
+
+/*!
+ * @brief       Text of the latched FS_DIAG_SAFETY2 FCCU pair status.
+ *
+ * @param[in]   eFccu: FCCU pair status captured at startup.
+ * @param[out]  void
+ *
+ * @return      Read-only display name.
+ */
+static const char *Sbc_Cli_FccuName(Sbc_FccuType eFccu)
+{
+    switch (eFccu)
+    {
+        case SBC_FCCU_NO_FAULT_10:      return "OK (1/0)";
+        case SBC_FCCU_NO_FAULT_00:      return "no fault (0/0)";
+        case SBC_FCCU_NO_FAULT_01:      return "no fault (0/1)";
+        case SBC_FCCU_NO_FAULT_11:      return "no fault (1/1)";
+        case SBC_FCCU_FAULT_FCCU1_LOW:  return "fault FCCU1 low";
+        case SBC_FCCU_FAULT_BOTH:       return "fault both";
+        case SBC_FCCU_FAULT_LATCHED:    return "fault latched, levels normal";
+        case SBC_FCCU_FAULT_FCCU2_HIGH: return "fault FCCU2 high";
+        default:                        return "unknown";
+    }
+}
+
+/*!
+ * @brief       Show the startup safety self-check results.
+ * @details     Reports the FCCU pair status (SSR-SbcMon-007), the RSTB/FS0B
+ *              attribution (SSR-SbcMon-001/002), the FS0B path check
+ *              (SSR-SbcMon-010), the latched watchdog safety faults
+ *              (SSR-SbcMon-003) and the pending shutdown reasons.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_Cli_Scheck(void)
+{
+    Sbc_Cli_ShowSummary();
+    (void)CLI_Printf("FCCU pair    : %s (0x%02X)\r\n", Sbc_Cli_FccuName(xInfo.eFccu),
+                     (unsigned int)xInfo.eFccu);
+    (void)CLI_Printf("RSTB attr    : %s\r\n", Sbc_Cli_SigStateName(xInfo.eRstbAttr));
+    (void)CLI_Printf("FS0B path    : %s\r\n", (TRUE == xInfo.bFs0bPathOk) ? "OK" : "FAIL/NOT DONE");
+    (void)CLI_Printf("FS0B state   : %s (latched=%u)\r\n", Sbc_Cli_SigStateName(xInfo.eFs0bAttr),
+                     xInfo.bFs0bLatched);
+    if (TRUE == xInfo.bFs0bLatched)
+    {
+        (void)CLI_Printf("FS0B reason  : 0x%04X\r\n", xInfo.u16Fs0bReason);
+    }
+    (void)CLI_Printf("Safety fault : 0x%04X (wdg_err=%u)\r\n", xInfo.u16SafetyFault, xInfo.bWdgErr);
+    (void)CLI_Printf("Shutdown req : 0x%02X\r\n", (unsigned int)xInfo.u8ShutdownReason);
 }
 
 
@@ -831,6 +885,10 @@ void Sbc_Cli_Cmd(const char *argStr)
     else if (TRUE == Cli_IsPrefix("status", acSub))
     {
         Sbc_Cli_ShowStatus();
+    }
+    else if (TRUE == Cli_IsPrefix("scheck", acSub))
+    {
+        Sbc_Cli_Scheck();
     }
     else if (TRUE == Cli_IsPrefix("flags", acSub))
     {

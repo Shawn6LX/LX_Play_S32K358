@@ -137,6 +137,27 @@ static void Sysctrl_Com_Init(void)
 }
 
 /*!
+ * @brief       Initialise the on-board FS26 SBC.
+ * @details     Integration Manual chapter 4.1 ordering: Mcu, Platform, Port, Mcl
+ *              and Spi are already initialized when this function runs, the SBC
+ *              driver comes last.
+ *              The RTD-based SBC initialization brings the device to NORMAL_FS.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sysctrl_Sbc_Init(void)
+{
+    Sbc_Init();
+}
+
+/*==================================================================================================
+*                                        GLOBAL FUNCTIONS
+==================================================================================================*/
+
+/*!
  * @brief       Initialize the MCU FCCU before starting the FS26 driver.
  * @details     SSR-SbcMon-005/006: Reactivate the bi-stable outputs after
  *              configuration. Check the MCU settings because the board bias
@@ -148,7 +169,7 @@ static void Sysctrl_Com_Init(void)
  * @return      E_OK:       FCCU outputs are active and controlled by the FSM.
  *              E_NOT_OK:   Initialization or configuration verification failed.
  */
-static Std_ReturnType Sysctrl_Fccu_Init(void)
+Std_ReturnType Sysctrl_Fccu_Init(void)
 {
     Std_ReturnType eResult = E_OK;
 #if 0
@@ -176,26 +197,6 @@ static Std_ReturnType Sysctrl_Fccu_Init(void)
     return  eResult;
 }
 
-/*!
- * @brief       Initialise the on-board FS26 SBC.
- * @details     Integration Manual chapter 4.1 ordering: Mcu, Platform, Port, Mcl
- *              and Spi are already initialized when this function runs, the SBC
- *              driver comes last.
- *              The RTD-based SBC initialization brings the device to NORMAL_FS.
- *
- * @param[in]   void
- * @param[out]  void
- *
- * @return      void
- */
-static void Sysctrl_Sbc_Init(void)
-{
-    Sbc_Init();
-}
-
-/*==================================================================================================
-*                                        GLOBAL FUNCTIONS
-==================================================================================================*/
 /*!
  * @brief       Initialize System related Drivers.
  * @details     Init for MCU, Clock, Platform, IO.
@@ -243,12 +244,6 @@ void Sysctrl_Init(void)
     Rm_Init(NULL_PTR);
 
     Sysctrl_Com_Init();
-
-    /* The first FS26 watchdog refresh enables monitoring of both EOUT pins. */
-    if (E_OK == Sysctrl_Fccu_Init())
-    {
-        Sysctrl_Sbc_Init();
-    }
 }
 
 /*==================================================================================================

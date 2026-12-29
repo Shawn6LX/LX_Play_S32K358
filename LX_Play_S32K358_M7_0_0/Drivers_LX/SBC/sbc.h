@@ -148,6 +148,7 @@ typedef struct
     boolean                 bFs0bLatched;       /* An FS0B assertion was detected since MCU startup. */
     uint16                  u16Fs0bGrlFlags;    /* FS_GRL_FLAGS when FS0B is asserted. */
     uint16                  u16Fs0bReason;      /* FS0B Assert Reason from Register. */
+    boolean                 bFs0bPathOk;        /* SSR-SbcMon-010: FS0B path proven at startup. */
     uint16                  u16SafetyFault;     /* Latched FS_GRL_FLAGS faults after watchdog refresh (SSR-SbcMon-003). */
     boolean                 bWdgErr;            /* A bad watchdog refresh was detected since startup. */
     uint8                   u8WdgErrCnt;        /* Device watchdog error counter snapshot, FS_I_WD_CFG.WD_ERR_CNT (SSR-SbcMon-016). */

@@ -36,6 +36,7 @@ extern "C" {
 *                                     FUNCTION PROTOTYPES
 ==================================================================================================*/
 boolean Sysctrl_Is_SW2_Triggered(void);
+Std_ReturnType Sysctrl_Fccu_Init(void);
 void Sysctrl_DelayMs(uint32 delayMs);
 void Sysctrl_Init(void);
 

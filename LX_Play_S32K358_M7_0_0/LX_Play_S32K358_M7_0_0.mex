@@ -3444,8 +3444,8 @@
                         <struct name="memory_tab">
                            <setting name="configSUPPORT_STATIC_ALLOCATION" value="false"/>
                            <setting name="configSUPPORT_DYNAMIC_ALLOCATION" value="true"/>
-                           <setting name="memory_scheme_id" value="heap1"/>
-                           <setting name="configTOTAL_HEAP_SIZE" value="5120"/>
+                           <setting name="memory_scheme_id" value="heap4"/>
+                           <setting name="configTOTAL_HEAP_SIZE" value="10240"/>
                            <setting name="configAPPLICATION_ALLOCATED_HEAP" value="false"/>
                         </struct>
                         <struct name="symmetricmultiprocessing_tab">
@@ -3689,6 +3689,32 @@
                                     <struct name="0">
                                        <setting name="Name" value="FS26_FCCU2"/>
                                        <setting name="DioChannelId" value="0"/>
+                                       <setting name="PDACSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <array name="DioChannelEcucPartitionRef"/>
+                                    </struct>
+                                    <struct name="1">
+                                       <setting name="Name" value="FS26_INTB"/>
+                                       <setting name="DioChannelId" value="2"/>
+                                       <setting name="PDACSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <array name="DioChannelEcucPartitionRef"/>
+                                    </struct>
+                                 </array>
+                                 <array name="DioChannelGroup"/>
+                                 <array name="DioPortEcucPartitionRef"/>
+                              </struct>
+                              <struct name="4">
+                                 <setting name="Name" value="DH"/>
+                                 <setting name="DioPortId" value="7"/>
+                                 <array name="DioChannel">
+                                    <struct name="0">
+                                       <setting name="Name" value="FS26_FS0B"/>
+                                       <setting name="DioChannelId" value="7"/>
+                                       <setting name="PDACSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
+                                       <array name="DioChannelEcucPartitionRef"/>
+                                    </struct>
+                                    <struct name="1">
+                                       <setting name="Name" value="FS26_FS1B"/>
+                                       <setting name="DioChannelId" value="8"/>
                                        <setting name="PDACSlot" value="VIRTUAL_WRAPPER_PDAC0"/>
                                        <array name="DioChannelEcucPartitionRef"/>
                                     </struct>

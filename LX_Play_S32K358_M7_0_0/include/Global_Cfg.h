@@ -20,6 +20,9 @@ extern "C" {
 /*******************************************************************************
  * Included Files
  ******************************************************************************/
+/* Standard includes. */
+#include <stdlib.h>
+#include <string.h>
 /* ----- RTD Inclusions ----- */
 #include "Std_Types.h"
 #include "Mcu.h"

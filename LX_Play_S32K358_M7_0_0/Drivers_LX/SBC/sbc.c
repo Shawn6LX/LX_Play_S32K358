@@ -464,6 +464,63 @@ static void Sbc_MainFunction_500ms(void)
     Sbc_FS0B_Monitor();
     Sbc_SafetyDiag_Monitor();
 }
+
+/*!
+ * @brief       Assert and release FS0B to prove the fail-safe output path end to end.
+ * @details     SSR-SbcMon-010. Clears a residual short latch, requests FS0B
+ *              assertion through FS0B_REQ, then verifies on both sides that FS0B
+ *              is asserted: FS26 pad sense low with no short (SBC side) and the
+ *              MCU FS0B input pin reads low (Dio side). Releasing FS0B is confirmed
+ *              on the MCU pin as well. Runs once at the end of Sbc_Init.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      E_OK when the FS0B path was proven, E_NOT_OK otherwise.
+ */
+static Std_ReturnType Sbc_Fs0bPath_Check(void)
+{
+    Std_ReturnType eResult = E_NOT_OK;
+    uint16 u16Ios = 0U;
+    uint32 u32Poll;
+
+    /* W1C residual latched bits, then request FS0B assertion. */
+    if ((E_OK == Sbc_fs26_WriteRegister(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, SBC_FS26_FS_FS0B_DIAG_MASK)) &&
+        (E_OK == Sbc_fs26_WriteRegister(TRUE, SBC_FS26_FS_SAFE_IOS_1_ADDR, SBC_FS26_FS_FS0B_REQ_MASK)))
+    {
+        /* Wait 1ms for FS0B short Diagnotic. */
+        Sysctrl_DelayMs(1U);
+
+        if ((E_OK == Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16Ios)) &&
+            (0U == (u16Ios & (SBC_FS26_FS_FS0B_DIAG_MASK | SBC_FS26_FS_FS0B_SNS_MASK |
+                                SBC_FS26_FS_FS0B_DRV_MASK))) &&
+            (STD_LOW == Dio_ReadChannel(DioConf_DioChannel_FS26_FS0B)))
+        {
+            eResult = E_OK;
+        }
+
+        /* Release FS0B again and confirm the MCU pin returns high. */
+        if ((E_OK == Sbc_fs26_FsxbRelease(SBC_FS26_FS_FS0B)) &&
+            (E_OK == eResult))
+        {
+            for (u32Poll = 100U; u32Poll > 0U; u32Poll--)
+            {
+                if (STD_HIGH == Dio_ReadChannel(DioConf_DioChannel_FS26_FS0B))
+                {
+                    break;              /* released: pin back high. */
+                }
+            }
+            if (0U == u32Poll)
+            {
+                eResult = E_NOT_OK;     /* pin did not rise in time. */
+            }
+        }
+    }
+
+    Sbc_xInfo.bFs0bPathOk = (eResult == E_OK) ? TRUE: FALSE;
+
+    return eResult;
+}
 /*==================================================================================================
 *                                        GLOBAL FUNCTIONS
 ==================================================================================================*/
@@ -548,6 +605,13 @@ void Sbc_Init(void)
     {
         return;
     }
+
+    /* SSR-SbcMon-010: prove the FS0B path once; leave eInitStage at CHECK_NORMAL on failure. */
+    if (E_OK != Sbc_Fs0bPath_Check())
+    {
+        return;
+    }
+
     Sbc_xInfo.eInitStage = SBC_INIT_DONE;
     Sbc_xResult.eSbcInit = E_OK;
 }

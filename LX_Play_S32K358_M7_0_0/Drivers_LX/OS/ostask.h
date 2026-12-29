@@ -10,7 +10,7 @@
 #define __OSTASK_H
 
 
-#include <stdint.h>
+#include "Global_Cfg.h"
 
 
 #define MTASK_DELAY_10_MS       (uint16_t)(10U)

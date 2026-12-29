@@ -255,6 +255,27 @@ extern "C"{
 *
 */
 #define DioConf_DioChannel_FS26_FCCU2  ((uint16)0x0090U)
+/**
+* @brief          Symbolic name for the channel FS26_INTB.
+*
+*/
+#define DioConf_DioChannel_FS26_INTB  ((uint16)0x0092U)
+/* ---------- DH ---------- */
+
+/**
+* @brief          Symbolic name for the port DH.
+*/
+#define DioConf_DioPort_DH  ((uint8)0x07U)
+/**
+* @brief          Symbolic name for the channel FS26_FS0B.
+*
+*/
+#define DioConf_DioChannel_FS26_FS0B  ((uint16)0x0077U)
+/**
+* @brief          Symbolic name for the channel FS26_FS1B.
+*
+*/
+#define DioConf_DioChannel_FS26_FS1B  ((uint16)0x0078U)
 
 /*=================================================================================================
 *                                             ENUMS

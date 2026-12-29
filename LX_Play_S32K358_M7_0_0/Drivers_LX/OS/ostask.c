@@ -1,10 +1,18 @@
-/* Standard includes. */
-#include <stdlib.h>
-#include <string.h>
 /* User includes. */
 #include "ostask.h"
-#include "Global_Cfg.h"
 
+
+static void OSTask_Init(void *pvParameters)
+{
+    (void)pvParameters;
+
+    //if (E_OK == Sysctrl_Fccu_Init())
+    {
+        Sbc_Init();
+    }
+
+    vTaskDelete(NULL);
+}
 
 static void OSTask_10ms(void *pvParameters)
 {
@@ -24,43 +32,42 @@ static void OSTask_10ms(void *pvParameters)
 #if 0
 static void OSTask_50ms(void *pvParameters)
 {
+    TickType_t xLastWakeTime = xTaskGetTickCount();
+
     (void)pvParameters;
     while(1)
     {
-        // UART_MainFunction();
-        // if(Key_Is_Pressed(KEY_2_INDEX))
-        // {
-        //     LED_Set_Light(LED_PORT_RED, LED_LIGHT_ON);
-        // }
-        // else
-        // {
-        //     LED_Set_Light(LED_PORT_RED, LED_LIGHT_OFF);
-        // }
-        vTaskDelay(MTASK_DELAY_50_MS);
+        /* Do Nothing. */
+
+        vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(MTASK_DELAY_50_MS));
     }
 }
 #endif
 
 static void OSTask_100ms(void *pvParameters)
 {
+    TickType_t xLastWakeTime = xTaskGetTickCount();
+
     (void)pvParameters;
     while(1)
     {
         Sbc_MainFunction();
 
-        vTaskDelay(MTASK_DELAY_100_MS);
+        vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(MTASK_DELAY_100_MS));
     }
 }
 
 static void OSTask_500ms(void *pvParameters)
 {
+    TickType_t xLastWakeTime = xTaskGetTickCount();
+
     (void)pvParameters;
     while(1)
     {
         /* LED Flashing to notice Task is running. */
         Dio_FlipChannel(DioConf_DioChannel_LED0_GREEN);
 
-        vTaskDelay(MTASK_DELAY_500_MS);
+        vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(MTASK_DELAY_500_MS));
     }
 }
 
@@ -72,10 +79,11 @@ void OSTask_RTOS_Init(void)
      *    const char *pcName,                   // 任务名字（调试用）
      *    configSTACK_DEPTH_TYPE usStackDepth,  // 栈大小（字）
      *    void *pvParameters,                   // 传递给任务的参数
-     *    UBaseType_t uxPriority,               // 任务优先级
+     *    UBaseType_t uxPriority,               // 任务优先级（最高9）
      *    TaskHandle_t *pvCreatedTask           // 任务句柄（输出）
      * );
      */
+    xTaskCreate(OSTask_Init,    "Init_Task",    MTASK_STACK_1K ,  NULL,   9, NULL);
     xTaskCreate(OSTask_10ms,    "10ms_Task",    MTASK_STACK_1K ,  NULL,   8, NULL);
     // xTaskCreate(OSTask_50ms,    "50ms_Task",    MTASK_STACK_1K ,  NULL,   6, NULL);
     xTaskCreate(OSTask_100ms,   "100ms_Task",   MTASK_STACK_1K ,  NULL,   4, NULL);
