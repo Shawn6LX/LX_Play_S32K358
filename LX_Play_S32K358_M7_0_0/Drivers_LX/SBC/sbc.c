@@ -51,9 +51,29 @@ static Sbc_ResultType Sbc_xResult =
     .eRstbClear     = E_NOT_OK,
     .eFs0bClear     = E_NOT_OK,
 };
+
+#if (SBC_DIE_TEMP_ENABLED == STD_ON)
+static Sbc_AmuxType Sbc_xAmux =
+{
+    .AmuxChannel    = SBC_FS26_AMUXCHAN_DISABLED,
+    .ResultBuffer   = {0U},
+    .bAdcReady      = FALSE,
+    .bAdcPending    = FALSE,
+    .u16DieTempRaw  = 0U,
+};
+#endif
 /*==================================================================================================
 *                                         LOCAL FUNCTIONS
 ==================================================================================================*/
+/*!
+ * @brief       Retain all shutdown requests from startup and cyclic supervision.
+ * @details     The system shutdown action belongs to the application.
+ */
+static void Sbc_LatchShutdownReason(Sbc_ShutdownType eReason)
+{
+    Sbc_xInfo.u8ShutdownReason |= (uint8)eReason;
+}
+
 /*!
  * @brief       Clear the latched RSTB event flags by W1C(write one to clear).
  * @details     Clears FS_SAFE_IOS_1 RSTB_EVENT / EXT_RSTB only when observed set,
@@ -120,7 +140,7 @@ static void Sbc_FS0B_W1C(uint16 u16PreSafeIos1)
         {
             /* Double confirm whether Clear has been committed to the SBC. */
             eResult = Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_SAFE_IOS_1_ADDR, &u16NewSafeIos1);
-            if ((E_OK == eResult) && (0U != (u16NewSafeIos1 & u16ClearMask)))
+            if ((E_OK != eResult) || (0U != (u16NewSafeIos1 & u16ClearMask)))
             {
                 Sbc_xResult.eFs0bClear = E_NOT_OK;
             }
@@ -189,7 +209,7 @@ static Std_ReturnType Sbc_Check_FCCU(void)
     if (E_OK != Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_DIAG_SAFETY2_ADDR, &u16DiagSafety2))
     {
         Sbc_xInfo.eFccu = SBC_FCCU_UNKNOWN;
-        eResult = E_NOT_OK;
+        return E_NOT_OK;
     }
 
     Sbc_xInfo.eFccu = (Sbc_FccuType)(u16DiagSafety2 & SBC_FCCU_DIAG_MASK);
@@ -227,7 +247,7 @@ static Std_ReturnType Sbc_Check_ABIST(void)
         ((SBC_FS26_FS_ABIST2_DONE_PASS == (u16DiagSafety1 & SBC_FS26_FS_ABIST2_DONE_MASK)) &&
          (SBC_FS26_FS_ABIST2_PASS_FAIL == (u16DiagSafety1 & SBC_FS26_FS_ABIST2_PASS_MASK))))
     {
-        Sbc_xInfo.u8ShutdownReason |= SBC_SHUTDOWN_ABIST;
+        Sbc_LatchShutdownReason(SBC_SHUTDOWN_ABIST);
         return E_NOT_OK;
     }
 
@@ -385,13 +405,13 @@ static void Sbc_Wdg_Monitor(void)
     /* SSR-SbcMon-016: read the watchdog error counter from FS_I_WD_CFG. */
     if (E_OK == Sbc_ReadRegister(SBC_REG_FS, SBC_FS26_FS_I_WD_CFG_ADDR, &u16WdCfg))
     {
-    Sbc_xInfo.u8WdgErrCnt =
-        (uint8)((u16WdCfg & SBC_FS26_FS_WD_ERR_CNT_MASK) >> SBC_FS26_FS_WD_ERR_CNT_SHIFT);
+        Sbc_xInfo.u8WdgErrCnt =
+            (uint8)((u16WdCfg & SBC_FS26_FS_WD_ERR_CNT_MASK) >> SBC_FS26_FS_WD_ERR_CNT_SHIFT);
     }
 
     if (Sbc_xInfo.u8WdgErrCnt >= SBC_WDG_ERROR_CNT_LIMIT)
     {
-        Sbc_xInfo.u8ShutdownReason |= SBC_SHUTDOWN_WDG_ERR_LIMIT;
+        Sbc_LatchShutdownReason(SBC_SHUTDOWN_WDG_ERR_LIMIT);
     }
 }
 
@@ -417,7 +437,10 @@ static void Sbc_SPI_CRC_Monitor(void)
     {
         if (SBC_FS26_FS_SPI_FS_CRC_ERROR == (u16DiagSafety1 & SBC_FS26_FS_SPI_FS_CRC_MASK))
         {
-            Sbc_xInfo.u8CrcErrCnt++;
+            if (Sbc_xInfo.u8CrcErrCnt < 0xFFU)
+            {
+                Sbc_xInfo.u8CrcErrCnt++;
+            }
             /* Clear only SPI_FS_CRC; preserve other W1C diagnostics. */
             (void)Sbc_fs26_WriteRegister(TRUE, SBC_FS26_FS_DIAG_SAFETY1_ADDR,
                                          SBC_FS26_FS_SPI_FS_CRC_MASK);
@@ -464,7 +487,7 @@ static void Sbc_Temperature_Monitor(void)
         if (SBC_TSD_LIMIT <= Sbc_xInfo.u8TsdStreak)
         {
             Sbc_xInfo.bTsdAlarm = TRUE;
-            Sbc_xInfo.u8ShutdownReason |= SBC_SHUTDOWN_TEMPERATURE;
+            Sbc_LatchShutdownReason(SBC_SHUTDOWN_TEMPERATURE);
         }
     }
     else
@@ -472,6 +495,97 @@ static void Sbc_Temperature_Monitor(void)
         Sbc_xInfo.u8TsdStreak = 0U;
     }
 }
+
+#if (SBC_DIE_TEMP_ENABLED == STD_ON)
+
+/*!
+ * @brief       Register the AMUX result buffer independently of the initial SPI selection.
+ * @details     A later successful CLI selection can recover from a failed AMUX write.
+ */
+static void Sbc_Adc_Init(void)
+{
+    if ((E_OK == Sysctrl_xResult.AdcInit) &&
+        (E_OK == Adc_SetupResultBuffer(SBC_DIE_TEMP_GROUP, Sbc_xAmux.ResultBuffer)))
+    {
+        Sbc_xAmux.bAdcReady = TRUE;
+        (void)Sbc_SetAmuxChannel(SBC_FS26_AMUXCHAN_DIE_TEMP);
+    }
+}
+
+/*!
+ * @brief       Clear the whole temperature sample without losing a pending conversion.
+ */
+static void Sbc_DieTemp_Invalidate(void)
+{
+    Sbc_xAmux.u16DieTempRaw = 0U;
+    Sbc_xInfo.u16DieTempMv = 0U;
+    Sbc_xInfo.s16DieTempDeciC = 0;
+}
+
+/*!
+ * @brief       Start one PTD4 conversion only while AMUX outputs the central die temperature.
+ * @details     Leave a manual CLI selection intact and allow AMUX to settle after a change.
+ */
+static void Sbc_DieTemp_Start(void)
+{
+    uint16 u16Amux = 0U;
+
+    if (FALSE == Sbc_xAmux.bAdcReady)
+    {
+        return;
+    }
+
+    /* Check whether AMUX is configured to DIE_TEMP. */
+    if ((SBC_FS26_AMUXCHAN_DIE_TEMP != Sbc_xAmux.AmuxChannel) ||
+        (E_OK != Sbc_ReadRegister(SBC_REG_MAIN, SBC_FS26_M_AMUX_CTRL_ADDR, &u16Amux)) ||
+        ((SBC_FS26_M_AMUX_EN_ENABLED | SBC_FS26_M_AMUX_DIE_TEMP) !=
+         (u16Amux & (SBC_FS26_M_AMUX_EN_MASK | SBC_FS26_M_AMUX_MASK))))
+    {
+        Sbc_DieTemp_Invalidate();
+        return;
+    }
+
+    Adc_StartGroupConversion(SBC_DIE_TEMP_GROUP);
+    Sbc_xAmux.bAdcPending = TRUE;
+}
+
+/*!
+ * @brief       Collect the one-shot result on the next 100 ms tick without busy waiting.
+ * @details     In polling mode Adc_ReadGroup checks the hardware completion flag.
+ *              FS26 tables 114/115 specify 2055 mV at 25 deg C and -5.88 mV/deg C.
+ */
+static void Sbc_DieTemp_Monitor(void)
+{
+    float32 f32Mv;
+    float32 f32DeciC;
+
+    if (FALSE == Sbc_xAmux.bAdcPending)
+    {
+        return;
+    }
+
+    Sbc_xAmux.bAdcPending = FALSE;
+    if (E_OK != Adc_ReadGroup(SBC_DIE_TEMP_GROUP, Sbc_xAmux.ResultBuffer))
+    {
+        Adc_StopGroupConversion(SBC_DIE_TEMP_GROUP);
+        Sbc_DieTemp_Invalidate();
+        return;
+    }
+
+    if ((0U == Sbc_xAmux.ResultBuffer[0]) ||
+        (SBC_DIE_TEMP_ADC_MAX <= Sbc_xAmux.ResultBuffer[0]))
+    {
+        Sbc_DieTemp_Invalidate();
+        return;
+    }
+
+    f32Mv = (float32)Sbc_xAmux.ResultBuffer[0] * SBC_DIE_TEMP_VREF_MV / (float32)SBC_DIE_TEMP_ADC_MAX;
+    f32DeciC = (25.0F + ((2055.0F - f32Mv) / 5.88F)) * 10.0F;
+    Sbc_xInfo.u16DieTempMv = (uint16)(f32Mv + 0.5F);
+    Sbc_xInfo.s16DieTempDeciC = (sint16)(f32DeciC + ((f32DeciC < 0.0F) ? -0.5F : 0.5F));
+    Sbc_xAmux.u16DieTempRaw = Sbc_xAmux.ResultBuffer[0];
+}
+#endif
 
 /*!
  * @brief       Periodic watchdog, SPI CRC and die temperature supervision.
@@ -489,6 +603,9 @@ static void Sbc_MainFunction_100ms(void)
     Sbc_Wdg_Monitor();
     Sbc_SPI_CRC_Monitor();
     Sbc_Temperature_Monitor();
+#if (SBC_DIE_TEMP_ENABLED == STD_ON)
+    Sbc_DieTemp_Monitor();
+#endif
 }
 
 /*!
@@ -507,6 +624,9 @@ static void Sbc_MainFunction_500ms(void)
 {
     Sbc_FS0B_Monitor();
     Sbc_SafetyDiag_Monitor();
+#if (SBC_DIE_TEMP_ENABLED == STD_ON)
+    Sbc_DieTemp_Start();
+#endif
 }
 
 /*!
@@ -547,16 +667,10 @@ static Std_ReturnType Sbc_Fs0bPath_Check(void)
         if ((E_OK == Sbc_fs26_FsxbRelease(SBC_FS26_FS_FS0B)) &&
             (E_OK == eResult))
         {
-            for (u32Poll = 100U; u32Poll > 0U; u32Poll--)
+            /* Check whether FS0B is released --> back to High. */
+            if (STD_HIGH != Dio_ReadChannel(DioConf_DioChannel_FS26_FS0B))
             {
-                if (STD_HIGH == Dio_ReadChannel(DioConf_DioChannel_FS26_FS0B))
-                {
-                    break;              /* released: pin back high. */
-                }
-            }
-            if (0U == u32Poll)
-            {
-                eResult = E_NOT_OK;     /* pin did not rise in time. */
+                eResult = E_NOT_OK;
             }
         }
     }
@@ -640,7 +754,7 @@ void Sbc_Init(void)
     /* SSR-SbcMon-012: If SBC is in debug mode, MCU shall trigger system shutdown. */
     if (SBC_FS26_FS_DBG_MODE_DEBUG == (u16RegFsSt & SBC_FS26_FS_DBG_MODE_MASK))
     {
-        Sbc_xInfo.u8ShutdownReason |= SBC_SHUTDOWN_DEBUG_MODE;
+        Sbc_LatchShutdownReason(SBC_SHUTDOWN_DEBUG_MODE);
         return;
     }
 
@@ -655,6 +769,10 @@ void Sbc_Init(void)
     {
         return;
     }
+
+#if (SBC_DIE_TEMP_ENABLED == STD_ON)
+    Sbc_Adc_Init();
+#endif
 
     Sbc_xInfo.eInitStage = SBC_INIT_DONE;
     Sbc_xResult.eSbcInit = E_OK;
@@ -672,7 +790,7 @@ void Sbc_Init(void)
  */
 void Sbc_MainFunction(void)
 {
-    static uint8 u8ElapsedMs = 0U;
+    static uint8 u8Ticks100ms = 0U;
 
     /* System startup skips the SBC driver if MCU FCCU initialization fails. */
     if (SBC_INIT_IDLE == Sbc_xInfo.eInitStage)
@@ -680,13 +798,13 @@ void Sbc_MainFunction(void)
         return;
     }
 
-    u8ElapsedMs += 1U;
     Sbc_MainFunction_100ms();
 
-    if (5U == u8ElapsedMs)
+    u8Ticks100ms++;
+    if (5U == u8Ticks100ms)
     {
         Sbc_MainFunction_500ms();
-        u8ElapsedMs = 0U;
+        u8Ticks100ms = 0U;
     }
 }
 
@@ -749,6 +867,26 @@ Std_ReturnType Sbc_GetResult(Sbc_ResultType *pResult)
     return E_OK;
 }
 
+#if (SBC_DIE_TEMP_ENABLED == STD_ON)
+Std_ReturnType Sbc_GetAmux(Sbc_AmuxType *pAmux)
+{
+    if (NULL_PTR == pAmux)
+    {
+        return E_NOT_OK;
+    }
+    *pAmux = Sbc_xAmux;
+
+    return E_OK;
+}
+
+Std_ReturnType Sbc_SetAmuxChannel(Sbc_fs26_AmuxChanType channel)
+{
+    Sbc_xAmux.AmuxChannel = channel;
+
+    return Sbc_fs26_SetAmux(channel, SBC_FS26_AMUXDIV_LOW);
+}
+#endif
+
 /*!
  * @brief       Read one FS26 register through the RTD CDD driver.
  * @details     Wraps Sbc_fs26_ReadRegister for the main or the fail-safe register
@@ -767,6 +905,11 @@ Std_ReturnType Sbc_ReadRegister(Sbc_RegisterType regType, uint8 u8Address, uint1
     Std_ReturnType eResult;
     Sbc_fs26_RxFrameType xRx = {0};
 
+    if (NULL_PTR == pValue)
+    {
+        return E_NOT_OK;
+    }
+
 #ifdef SBC_FS26_ASYNC_TRANSMIT
     if (SBC_FS26_TRANS_ON_GOING == Sbc_fs26_GetAsyncTransmissionStatus())
     {
@@ -774,7 +917,7 @@ Std_ReturnType Sbc_ReadRegister(Sbc_RegisterType regType, uint8 u8Address, uint1
     }
 #endif
 
-    if(regType == SBC_REG_MAIN)
+    if (SBC_REG_MAIN == regType)
     {
         eResult = Sbc_fs26_ReadRegister(FALSE, u8Address, &xRx);
     }
@@ -788,7 +931,7 @@ Std_ReturnType Sbc_ReadRegister(Sbc_RegisterType regType, uint8 u8Address, uint1
         eResult = Sbc_WaitAsyncDone();
     }
 #endif
-    if(E_OK == eResult)
+    if (E_OK == eResult)
     {
         *pValue = xRx.u16ReadData;
     }

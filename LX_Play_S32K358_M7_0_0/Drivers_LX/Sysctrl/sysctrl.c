@@ -37,7 +37,13 @@ extern "C"{
 /*==================================================================================================
 *                                 GLOBAL CONSTANTS OR VARIABLES
 ==================================================================================================*/
-
+volatile Sysctrl_ResultType Sysctrl_xResult =
+{
+    .AdcInit    = E_NOT_OK,
+    .FccuInit   = E_NOT_OK,
+    .SpiSetMode = E_NOT_OK,
+    .eFs0bClear = E_NOT_OK,
+};
 /*==================================================================================================
 *                                         LOCAL FUNCTIONS
 ==================================================================================================*/
@@ -132,25 +138,21 @@ static void Sysctrl_Com_Init(void)
 #else
     Spi_Init(Spi_PBCfgVariantPredefined[0]);
 #endif
-    (void)Spi_SetAsyncMode(SPI_INTERRUPT_MODE);
+    Sysctrl_xResult.SpiSetMode = Spi_SetAsyncMode(SPI_INTERRUPT_MODE);
 
 }
 
 /*!
- * @brief       Initialise the on-board FS26 SBC.
- * @details     Integration Manual chapter 4.1 ordering: Mcu, Platform, Port, Mcl
- *              and Spi are already initialized when this function runs, the SBC
- *              driver comes last.
- *              The RTD-based SBC initialization brings the device to NORMAL_FS.
- *
- * @param[in]   void
- * @param[out]  void
- *
- * @return      void
+ * @brief       Initialize and calibrate ADC0 before the SBC registers its AMUX buffer.
  */
-static void Sysctrl_Sbc_Init(void)
+static void Sysctrl_Adc_Init(void)
 {
-    Sbc_Init();
+    Adc_CalibrationStatusType xStatus = { .AdcUnitSelfTestStatus = E_NOT_OK };
+
+    Adc_Init(NULL_PTR);
+    Adc_Calibrate(AdcHwUnit_0, &xStatus);
+
+    Sysctrl_xResult.AdcInit = xStatus.AdcUnitSelfTestStatus;
 }
 
 /*==================================================================================================
@@ -242,6 +244,8 @@ void Sysctrl_Init(void)
     Gpt_Init(NULL_PTR);
 
     Rm_Init(NULL_PTR);
+
+    Sysctrl_Adc_Init();
 
     Sysctrl_Com_Init();
 }

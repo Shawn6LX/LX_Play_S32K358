@@ -28,10 +28,17 @@ extern "C" {
 *                              TYPEDEFS (STRUCTURES, UNIONS, ENUMS)
 ==================================================================================================*/
 
+typedef struct
+{
+    Std_ReturnType AdcInit;
+    Std_ReturnType FccuInit;
+    Std_ReturnType SpiSetMode;
+    Std_ReturnType eFs0bClear;
+} Sysctrl_ResultType;
 /*==================================================================================================
 *                                 GLOBAL VARIABLE DECLARATIONS
 ==================================================================================================*/
-
+extern volatile Sysctrl_ResultType Sysctrl_xResult;
 /*==================================================================================================
 *                                     FUNCTION PROTOTYPES
 ==================================================================================================*/

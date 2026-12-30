@@ -315,6 +315,22 @@ static void Sbc_Cli_ShowStatus(void)
     Sbc_Cli_ShowSummary();
     (void)CLI_Printf("Shutdown reason: 0x%02X\r\n", (unsigned int)xInfo.u8ShutdownReason);
 
+#if (SBC_DIE_TEMP_ENABLED == STD_ON)
+
+    if (0U != xInfo.u16DieTempMv)
+    {
+        const unsigned int uTemp = (unsigned int)abs((int)xInfo.s16DieTempDeciC);
+
+        (void)CLI_Printf("SBC Die Temp  : %s%u.%u C (AMUX %u mV)\r\n",
+                         (xInfo.s16DieTempDeciC < 0) ? "-" : "", uTemp / 10U, uTemp % 10U,
+                         (unsigned int)xInfo.u16DieTempMv);
+    }
+    else
+    {
+        (void)CLI_Printf("SBC Die Temp  : N/A\r\n");
+    }
+#endif
+
     /* Display the 500 ms monitor snapshot before reading the live flags. */
     (void)CLI_Printf("FS0B State: %s (latched=%u)\r\n", Sbc_Cli_SigStateName(xInfo.eFs0bAttr),
                      xInfo.bFs0bLatched);
@@ -785,8 +801,11 @@ static void Sbc_Cli_Amux(const char *pcArgs)
         return;
     }
 
-    (void)CLI_Printf("SetAmux       : %s\r\n",
-                     Sbc_Cli_ResultName(Sbc_fs26_SetAmux(eChannel, SBC_FS26_AMUXDIV_LOW)));
+#if (SBC_DIE_TEMP_ENABLED == STD_ON)
+    (void)CLI_Printf("SetAmux       : %s\r\n", Sbc_Cli_ResultName(Sbc_SetAmuxChannel(eChannel)));
+#else
+    (void)CLI_Printf("SetAmux has been disabled!\r\n");
+#endif
 }
 #endif
 
@@ -876,7 +895,7 @@ void Sbc_Cli_Cmd(const char *argStr)
 
     if (SBC_INIT_IDLE == xInfo.eInitStage)
     {
-        (void)CLI_Printf("SBC driver not started. Check MCU FCCU initialization.\r\n");
+        (void)CLI_Printf("SBC driver not ready (stage %u).\r\n", (unsigned int)xInfo.eInitStage);
         return;
     }
 

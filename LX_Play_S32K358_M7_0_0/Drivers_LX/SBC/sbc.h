@@ -22,6 +22,11 @@ extern "C" {
 /*==================================================================================================
 *                                        DEFINITION MACROS
 ==================================================================================================*/
+/* Option of FS26 AMUX measurement. */
+#ifndef SBC_DIE_TEMP_ENABLED
+#define SBC_DIE_TEMP_ENABLED            (STD_ON)
+#endif
+
 /* FS0B Asserted Reason */
 #define SBC_FS0B_REASON_NONE            ((uint16)0x0000u)     /* No FS0B assertion reason.      */
 #define SBC_FS0B_REASON_SPI_COMM        ((uint16)0x0001u)     /* FS_GRL_FLAGS.FS_COM_G      */
@@ -64,6 +69,13 @@ extern "C" {
 #define SBC_WDG_ERROR_CNT_LIMIT         (6U)
 /* Die temperature monitor consecutive-warning limit (SSR-SbcMon-020). */
 #define SBC_TSD_LIMIT                   (7U)
+
+#if (SBC_DIE_TEMP_ENABLED == STD_ON)
+#define SBC_DIE_TEMP_GROUP              AdcConf_AdcGroup_AdcGroup_SbcAmux
+#define SBC_DIE_TEMP_VREF_MV            (3300.0F)   /* Rev. A VREFH_MCU, TP132. */
+#define SBC_DIE_TEMP_ADC_MAX            (4095U)     /* 12-bit, right aligned. */
+#endif
+
 /*==================================================================================================
 *                              TYPEDEFS (STRUCTURES, UNIONS, ENUMS)
 ==================================================================================================*/
@@ -159,6 +171,10 @@ typedef struct
     uint8                   u8TsdStreak;        /* Consecutive die temperature warning cycles (SSR-SbcMon-020). */
     boolean                 bTsdAlarm;          /* Die temperature high for seven consecutive cycles (SSR-SbcMon-020). */
     uint8                   u8ShutdownReason;   /* Latched SBC shutdown reasons. */
+#if (SBC_DIE_TEMP_ENABLED == STD_ON)
+    uint16                  u16DieTempMv;       /* FS26 AMUX voltage in mV, zero when unavailable. */
+    sint16                  s16DieTempDeciC;    /* Estimated FS26 die temperature in 0.1 deg C. */
+#endif
 } Sbc_InfoType;
 
 /*!
@@ -172,6 +188,17 @@ typedef struct
     Std_ReturnType eRstbClear;      /* Result of clearing RSTB, E_OK if none were set. */
     Std_ReturnType eFs0bClear;      /* Result of clearing FS0B, E_OK if none were set. */
 } Sbc_ResultType;
+
+#if (SBC_DIE_TEMP_ENABLED == STD_ON)
+typedef struct
+{
+    Sbc_fs26_AmuxChanType   AmuxChannel;
+    Adc_ValueGroupType      ResultBuffer[1U];
+    boolean                 bAdcReady;
+    boolean                 bAdcPending;
+    uint16                  u16DieTempRaw;
+} Sbc_AmuxType;
+#endif
 /*==================================================================================================
 *                                     FUNCTION PROTOTYPES
 ==================================================================================================*/
@@ -211,6 +238,11 @@ void Sbc_MainFunction(void);
  *              E_NOT_OK:   Null destination pointer.
  */
 Std_ReturnType Sbc_GetInfo(Sbc_InfoType *pInfo);
+
+#if (SBC_DIE_TEMP_ENABLED == STD_ON)
+Std_ReturnType Sbc_GetAmux(Sbc_AmuxType *pAmux);
+Std_ReturnType Sbc_SetAmuxChannel(Sbc_fs26_AmuxChanType channel);
+#endif
 
 /*!
  * @brief       Copy the saved initialization and diagnostic results to the caller.

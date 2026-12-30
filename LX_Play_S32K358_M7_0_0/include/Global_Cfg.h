@@ -32,6 +32,7 @@ extern "C" {
 #include "Port.h"
 #include "Dio.h"
 #include "Mcl.h"
+#include "Adc.h"
 #include "Icu.h"
 #include "Spi.h"
 #include "FreeRTOS.h"
