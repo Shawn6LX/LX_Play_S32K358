@@ -36,6 +36,8 @@ static Sbc_InfoType Sbc_xInfo =
     .u8WdgErrCnt        = 0U,
     .u8CrcErrCnt        = 0U,
     .bCrcErrThresh      = FALSE,
+    .u8TsdStreak        = 0U,
+    .bTsdAlarm          = FALSE,
     .u8ShutdownReason   = SBC_SHUTDOWN_NONE,
 };
 
@@ -432,9 +434,50 @@ static void Sbc_SPI_CRC_Monitor(void)
 }
 
 /*!
- * @brief       Periodic watchdog and SPI CRC supervision.
- * @details     SSR-SbcMon-015/016/019: services the SBC watchdog, monitors the
- *              watchdog error counter and the SPI CRC status every 100 ms.
+ * @brief       Monitor the FS26 die temperature warning every 100 ms.
+ * @details     SSR-SbcMon-020: samples M_STATUS.TWARN_S (die temperature above
+ *              the warning threshold). After SBC_TSD_LIMIT consecutive warning
+ *              cycles the temperature shutdown is latched so the application
+ *              can trigger the system shutdown within 1000 ms.
+ *
+ * @param[in]   void
+ * @param[out]  void
+ *
+ * @return      void
+ */
+static void Sbc_Temperature_Monitor(void)
+{
+    uint16 u16Status = 0U;
+
+    /* A failed read leaves the streak unchanged. */
+    if (E_OK != Sbc_ReadRegister(SBC_REG_MAIN, SBC_FS26_M_STATUS_ADDR, &u16Status))
+    {
+        return;
+    }
+
+    if (SBC_FS26_M_TWARN_S_ABOVE == (u16Status & SBC_FS26_M_TWARN_S_MASK))
+    {
+        if (Sbc_xInfo.u8TsdStreak < SBC_TSD_LIMIT)
+        {
+            Sbc_xInfo.u8TsdStreak++;
+        }
+        if (SBC_TSD_LIMIT <= Sbc_xInfo.u8TsdStreak)
+        {
+            Sbc_xInfo.bTsdAlarm = TRUE;
+            Sbc_xInfo.u8ShutdownReason |= SBC_SHUTDOWN_TEMPERATURE;
+        }
+    }
+    else
+    {
+        Sbc_xInfo.u8TsdStreak = 0U;
+    }
+}
+
+/*!
+ * @brief       Periodic watchdog, SPI CRC and die temperature supervision.
+ * @details     SSR-SbcMon-015/016/019/020: services the SBC watchdog, monitors
+ *              the watchdog error counter, the SPI CRC status and the die
+ *              temperature every 100 ms.
  *
  * @param[in]   void
  * @param[out]  void
@@ -445,6 +488,7 @@ static void Sbc_MainFunction_100ms(void)
 {
     Sbc_Wdg_Monitor();
     Sbc_SPI_CRC_Monitor();
+    Sbc_Temperature_Monitor();
 }
 
 /*!

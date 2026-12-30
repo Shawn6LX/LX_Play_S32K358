@@ -62,6 +62,8 @@ extern "C" {
 #define SBC_WDG_CRC_ERR_LIMIT           (3U)
 /* Watchdog fault error counter limit; request shutdown when reached (SSR-SbcMon-016). */
 #define SBC_WDG_ERROR_CNT_LIMIT         (6U)
+/* Die temperature monitor consecutive-warning limit (SSR-SbcMon-020). */
+#define SBC_TSD_LIMIT                   (7U)
 /*==================================================================================================
 *                              TYPEDEFS (STRUCTURES, UNIONS, ENUMS)
 ==================================================================================================*/
@@ -154,6 +156,8 @@ typedef struct
     uint8                   u8WdgErrCnt;        /* Device watchdog error counter snapshot, FS_I_WD_CFG.WD_ERR_CNT (SSR-SbcMon-016). */
     uint8                   u8CrcErrCnt;        /* Consecutive SPI CRC error cycles (SSR-SbcMon-019). */
     boolean                 bCrcErrThresh;      /* CRC error limit reached, warning pending. */
+    uint8                   u8TsdStreak;        /* Consecutive die temperature warning cycles (SSR-SbcMon-020). */
+    boolean                 bTsdAlarm;          /* Die temperature high for seven consecutive cycles (SSR-SbcMon-020). */
     uint8                   u8ShutdownReason;   /* Latched SBC shutdown reasons. */
 } Sbc_InfoType;
 

@@ -410,7 +410,8 @@ static const char *Sbc_Cli_FccuName(Sbc_FccuType eFccu)
  * @details     Reports the FCCU pair status (SSR-SbcMon-007), the RSTB/FS0B
  *              attribution (SSR-SbcMon-001/002), the FS0B path check
  *              (SSR-SbcMon-010), the latched watchdog safety faults
- *              (SSR-SbcMon-003) and the pending shutdown reasons.
+ *              (SSR-SbcMon-003), the die temperature warning (SSR-SbcMon-020)
+ *              and the pending shutdown reasons.
  *
  * @param[in]   void
  * @param[out]  void
@@ -431,6 +432,8 @@ static void Sbc_Cli_Scheck(void)
         (void)CLI_Printf("FS0B reason  : 0x%04X\r\n", xInfo.u16Fs0bReason);
     }
     (void)CLI_Printf("Safety fault : 0x%04X (wdg_err=%u)\r\n", xInfo.u16SafetyFault, xInfo.bWdgErr);
+    (void)CLI_Printf("Temperature  : alarm %u, streak %u/%u\r\n",
+                     xInfo.bTsdAlarm, xInfo.u8TsdStreak, SBC_TSD_LIMIT);
     (void)CLI_Printf("Shutdown req : 0x%02X\r\n", (unsigned int)xInfo.u8ShutdownReason);
 }
 
