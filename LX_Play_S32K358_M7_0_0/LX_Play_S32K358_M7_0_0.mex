@@ -49,6 +49,7 @@
                <pin_label pin_num="F17" pin_signal="PTD3" label="FS26_FS0B" identifier="FS26_FS0B"/>
                <pin_label pin_num="E17" pin_signal="PTD23" label="FS26_FS0B" identifier="FS26_FS0B"/>
                <pin_label pin_num="D16" pin_signal="PTD24" label="FS26_FS1B" identifier="FS26_FS1B"/>
+               <pin_label pin_num="G16" pin_signal="PTD4" label="FS26_AMUX" identifier="FS26_AMUX;WAKP"/>
             </pin_labels>
          </pins_profile>
          <functions_list>
@@ -575,15 +576,37 @@
                   <data type="Version">1.0.0</data>
                </feature>
             </dependency>
+            <dependency resourceType="SWComponent" resourceId="platform.driver.adc" description="工具链/IDE工程中未找到adc。工程不会被编译！" problem_level="2" source="Peripherals">
+               <feature name="enabled" evaluation="equal">
+                  <data type="Boolean">true</data>
+               </feature>
+            </dependency>
+            <dependency resourceType="SWComponent" resourceId="platform.driver.adc" description="工具链/IDE工程不支持adc版本。所需值: ${required_value}, 实际值: ${actual_value}. 工程可能没有被正确编译。" problem_level="1" source="Peripherals">
+               <feature name="version" evaluation="equivalent">
+                  <data type="Version">1.0.0</data>
+               </feature>
+            </dependency>
          </dependencies>
          <generated_project_files>
             <file path="board/Siul2_Port_Ip_Cfg.c" update_enabled="true"/>
             <file path="board/Siul2_Port_Ip_Cfg.h" update_enabled="true"/>
             <file path="board/Tspc_Port_Ip_Cfg.c" update_enabled="true"/>
             <file path="board/Tspc_Port_Ip_Cfg.h" update_enabled="true"/>
+            <file path="generate/include/Adc_Cfg.h" update_enabled="true"/>
+            <file path="generate/include/Adc_CfgDefines.h" update_enabled="true"/>
+            <file path="generate/include/Adc_Ipw_Cfg.h" update_enabled="true"/>
+            <file path="generate/include/Adc_Ipw_CfgDefines.h" update_enabled="true"/>
+            <file path="generate/include/Adc_Ipw_PBcfg.h" update_enabled="true"/>
+            <file path="generate/include/Adc_PBcfg.h" update_enabled="true"/>
+            <file path="generate/include/Adc_Sar_Ip_Cfg.h" update_enabled="true"/>
+            <file path="generate/include/Adc_Sar_Ip_CfgDefines.h" update_enabled="true"/>
+            <file path="generate/include/Adc_Sar_Ip_PBcfg.h" update_enabled="true"/>
             <file path="generate/include/Axbs_Ip_Cfg.h" update_enabled="true"/>
             <file path="generate/include/Axbs_Ip_Cfg_Defines.h" update_enabled="true"/>
             <file path="generate/include/Axbs_Ip_PBcfg.h" update_enabled="true"/>
+            <file path="generate/include/Bctu_Ip_Cfg.h" update_enabled="true"/>
+            <file path="generate/include/Bctu_Ip_CfgDefines.h" update_enabled="true"/>
+            <file path="generate/include/Bctu_Ip_PBcfg.h" update_enabled="true"/>
             <file path="generate/include/CDD_Mcl_Cfg.h" update_enabled="true"/>
             <file path="generate/include/CDD_Mcl_Cfg_Defines.h" update_enabled="true"/>
             <file path="generate/include/CDD_Mcl_PBcfg.h" update_enabled="true"/>
@@ -691,6 +714,9 @@
             <file path="generate/include/Rtc_Ip_Cfg.h" update_enabled="true"/>
             <file path="generate/include/Rtc_Ip_Cfg_Defines.h" update_enabled="true"/>
             <file path="generate/include/Rtc_Ip_PBcfg.h" update_enabled="true"/>
+            <file path="generate/include/Sdadc_Ip_Cfg.h" update_enabled="true"/>
+            <file path="generate/include/Sdadc_Ip_CfgDefines.h" update_enabled="true"/>
+            <file path="generate/include/Sdadc_Ip_PBcfg.h" update_enabled="true"/>
             <file path="generate/include/Sema42_Ip_Cfg_Defines.h" update_enabled="true"/>
             <file path="generate/include/Siul2_Dio_Ip_Cfg.h" update_enabled="true"/>
             <file path="generate/include/Siul2_Icu_Ip_Cfg.h" update_enabled="true"/>
@@ -732,7 +758,12 @@
             <file path="generate/include/Xrdc_Ip_PBcfg.h" update_enabled="true"/>
             <file path="generate/include/modules.h" update_enabled="true"/>
             <file path="generate/report.html" update_enabled="true"/>
+            <file path="generate/src/Adc_Cfg.c" update_enabled="true"/>
+            <file path="generate/src/Adc_Ipw_PBcfg.c" update_enabled="true"/>
+            <file path="generate/src/Adc_PBcfg.c" update_enabled="true"/>
+            <file path="generate/src/Adc_Sar_Ip_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/Axbs_Ip_PBcfg.c" update_enabled="true"/>
+            <file path="generate/src/Bctu_Ip_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/CDD_Mcl_Cfg.c" update_enabled="true"/>
             <file path="generate/src/CDD_Mcl_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/CDD_Rm_Cfg.c" update_enabled="true"/>
@@ -784,6 +815,7 @@
             <file path="generate/src/Ram_Ip_Cfg.c" update_enabled="true"/>
             <file path="generate/src/Ram_Ip_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/Rtc_Ip_PBcfg.c" update_enabled="true"/>
+            <file path="generate/src/Sdadc_Ip_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/Siul2_Icu_Ip_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/Siul2_Port_Ip_PBcfg.c" update_enabled="true"/>
             <file path="generate/src/Spi_Ipw_PBcfg.c" update_enabled="true"/>
@@ -1409,7 +1441,7 @@
                                           <setting name="Name" value="McuPeripheral_8"/>
                                           <setting name="McuPeripheralName" value="ADC_0"/>
                                           <setting name="McuModeEntrySlot" value="PRTN0_COFB1_REQ40"/>
-                                          <setting name="McuPeripheralClockEnable" value="false"/>
+                                          <setting name="McuPeripheralClockEnable" value="true"/>
                                        </struct>
                                        <struct name="9">
                                           <setting name="Name" value="McuPeripheral_9"/>
@@ -10500,6 +10532,239 @@
                            <setting name="SwMinorVersion" value="0"/>
                            <setting name="SwPatchVersion" value="0"/>
                            <setting name="VendorApiInfix" value="fs26"/>
+                        </struct>
+                     </config_set>
+                  </instance>
+                  <instance name="Adc" uuid="5b45f5ce-33e3-430e-ad77-f745576f3f6d" type="Adc" type_id="Adc" mode="autosar" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
+                     <config_set name="Adc">
+                        <setting name="Name" value="Adc"/>
+                        <struct name="ConfigTimeSupport">
+                           <setting name="POST_BUILD_VARIANT_USED" value="false"/>
+                           <setting name="IMPLEMENTATION_CONFIG_VARIANT" value="VARIANT-PRE-COMPILE"/>
+                        </struct>
+                        <struct name="AdcConfigSet">
+                           <setting name="Name" value="AdcConfigSet"/>
+                           <array name="AdcHwUnit">
+                              <struct name="0">
+                                 <setting name="Name" value="AdcHwUnit_0"/>
+                                 <setting name="AdcHwUnitId" value="ADC0"/>
+                                 <setting name="AdcLogicalUnitId" value="0"/>
+                                 <setting name="AdcTransferType" value="ADC_INTERRUPT"/>
+                                 <array name="AdcDmaChannelId"/>
+                                 <array name="AdcCountingDmaChannelId"/>
+                                 <array name="AdcClockSource"/>
+                                 <array name="AdcPrescale">
+                                    <setting name="0" value="4"/>
+                                 </array>
+                                 <setting name="AdcAltPrescale" value="2"/>
+                                 <setting name="AdcCalibrationPrescale" value="4"/>
+                                 <setting name="AdcHighSpeedEnable" value="false"/>
+                                 <setting name="AdcAltHighSpeedEnable" value="false"/>
+                                 <setting name="AdcPowerDownDelay" value="0"/>
+                                 <setting name="AdcAltPowerDownDelay" value="0"/>
+                                 <setting name="AdcMuxDelay" value="0"/>
+                                 <setting name="AdcAutoClockOff" value="false"/>
+                                 <setting name="AdcBypassSampling" value="false"/>
+                                 <setting name="AdcHwUnitOverwriteEn" value="false"/>
+                                 <setting name="AdcPresamplingInternalSignal0" value="VREFL"/>
+                                 <setting name="AdcPresamplingInternalSignal1" value="VREFL"/>
+                                 <setting name="AdcPresamplingInternalSignal2" value="VREFL"/>
+                                 <setting name="AdcHwUnitUsrOffset" value="0"/>
+                                 <setting name="AdcHwUnitUsrGain" value="0"/>
+                                 <setting name="AdcHwUnitResolution" value="RESOLUTION_12"/>
+                                 <setting name="AdcHwUnitBypassResolution" value="false"/>
+                                 <setting name="AdcHwUnitDmaClearSource" value="DMA_REQ_CLEAR_ON_ACK"/>
+                                 <setting name="AdcSarHwUnitVref" value="53"/>
+                                 <struct name="SdAdcHwUnitSpecificConfiguration">
+                                    <setting name="Name" value="SdAdcHwUnitSpecificConfiguration_0"/>
+                                    <setting name="SdadcDecimaRate" value="DECIMATION_RATE_120"/>
+                                    <setting name="SdadcOutputSetDelay" value="0"/>
+                                    <setting name="SdadcFifoThreshold" value="0"/>
+                                    <setting name="SdadcCalibSkipped" value="16"/>
+                                    <setting name="SdadcCalibAverage" value="16"/>
+                                    <array name="SdAdcDspssSpecificConfiguration"/>
+                                 </struct>
+                                 <array name="AdcSelfTestThresholdConfiguration"/>
+                                 <array name="AdcNormalConvTimings"/>
+                                 <array name="AdcAlternateConvTimings"/>
+                                 <array name="AdcChannel">
+                                    <struct name="0">
+                                       <setting name="Name" value="AdcChannel_SbcAmux"/>
+                                       <setting name="AdcLogicalChannelId" value="0"/>
+                                       <setting name="AdcChannelName" value="S19_ChanNum43"/>
+                                       <setting name="AdcChannelId" value="43"/>
+                                       <array name="AdcChannelConvTime"/>
+                                       <array name="AdcChannelLimitCheck"/>
+                                       <array name="AdcChannelHighLimit"/>
+                                       <array name="AdcChannelLowLimit"/>
+                                       <array name="AdcChannelRangeSelect"/>
+                                       <array name="AdcChannelRefVoltsrcHigh"/>
+                                       <array name="AdcChannelRefVoltsrcLow"/>
+                                       <array name="AdcChannelResolution"/>
+                                       <array name="AdcChannelSampTime"/>
+                                       <setting name="AdcEnablePresampling" value="false"/>
+                                       <setting name="AdcEnableThresholds" value="false"/>
+                                       <array name="AdcThresholdRegister"/>
+                                       <setting name="AdcWdogNotification" value="NULL_PTR"/>
+                                    </struct>
+                                 </array>
+                                 <array name="AdcGroup">
+                                    <struct name="0">
+                                       <setting name="Name" value="AdcGroup_SbcAmux"/>
+                                       <setting name="AdcGroupAccessMode" value="ADC_ACCESS_MODE_SINGLE"/>
+                                       <setting name="AdcGroupConversionMode" value="ADC_CONV_MODE_ONESHOT"/>
+                                       <setting name="AdcGroupConversionType" value="ADC_CONV_TYPE_NORMAL"/>
+                                       <setting name="AdcGroupId" value="0"/>
+                                       <array name="AdcGroupPriority"/>
+                                       <array name="AdcGroupReplacement"/>
+                                       <setting name="AdcGroupTriggSrc" value="ADC_TRIGG_SRC_SW"/>
+                                       <setting name="AdcGroupHwTriggerSource" value="/Adc/Adc/AdcConfigSet/AdcHwTrigger_0"/>
+                                       <array name="AdcHwTrigSignal"/>
+                                       <array name="AdcHwTrigTimer"/>
+                                       <array name="AdcNotification"/>
+                                       <setting name="AdcExtraNotification" value="NULL_PTR"/>
+                                       <setting name="AdcDmaErrorNotification" value="NULL_PTR"/>
+                                       <setting name="AdcStreamingBufferMode" value="ADC_STREAM_BUFFER_LINEAR"/>
+                                       <setting name="AdcEnableOptimizeDmaStreamingGroups" value="false"/>
+                                       <setting name="AdcEnableHalfInterrupt" value="false"/>
+                                       <setting name="AdcStreamingNumSamples" value="1"/>
+                                       <setting name="AdcStreamResultGroup" value="false"/>
+                                       <setting name="AdcEnableChDisableChGroup" value="false"/>
+                                       <setting name="AdcWithoutInterrupts" value="true"/>
+                                       <setting name="AdcWithoutDma" value="false"/>
+                                       <setting name="AdcExtDMAChanEnable" value="false"/>
+                                       <struct name="AdcGroupConversionConfiguration">
+                                          <setting name="Name" value="AdcGroupConversionConfiguration"/>
+                                          <setting name="AdcGroupHardwareAverageEnable" value="false"/>
+                                          <setting name="AdcGroupHardwareAverageSelect" value="SAMPLES_4"/>
+                                          <setting name="AdcSamplingDuration0" value="20"/>
+                                          <setting name="AdcSamplingDuration1" value="20"/>
+                                          <setting name="AdcSamplingDuration2" value="22"/>
+                                       </struct>
+                                       <struct name="AdcAlternateGroupConvTimings">
+                                          <setting name="Name" value="AdcAlternateGroupConvTimings"/>
+                                          <setting name="AdcGroupAltHardwareAverageEnable" value="false"/>
+                                          <setting name="AdcGroupAltHardwareAverageSelect" value="SAMPLES_4"/>
+                                          <setting name="AdcAltGroupSamplingDuration0" value="22"/>
+                                          <setting name="AdcAltGroupSamplingDuration1" value="22"/>
+                                          <setting name="AdcAltGroupSamplingDuration2" value="22"/>
+                                       </struct>
+                                       <array name="AdcGroupDefinition">
+                                          <setting name="0" value="/Adc/Adc/AdcConfigSet/AdcHwUnit_0/AdcChannel_SbcAmux"/>
+                                       </array>
+                                       <array name="AdcGroupEcucPartitionRef"/>
+                                    </struct>
+                                 </array>
+                                 <array name="AdcThresholdControl"/>
+                                 <array name="AdcHwUnitEcucPartitionRef"/>
+                              </struct>
+                           </array>
+                           <array name="AdcHwTrigger">
+                              <struct name="0">
+                                 <setting name="Name" value="AdcHwTrigger_0"/>
+                                 <setting name="AdcHwTrigSrc" value="BCTU_EMIOS_0_0"/>
+                              </struct>
+                           </array>
+                           <array name="BctuHwUnit"/>
+                        </struct>
+                        <struct name="AdcGeneral">
+                           <setting name="Name" value="AdcGeneral"/>
+                           <setting name="AdcDeInitApi" value="true"/>
+                           <setting name="AdcDevErrorDetect" value="false"/>
+                           <setting name="AdcEnableLimitCheck" value="true"/>
+                           <setting name="AdcEnableQueuing" value="true"/>
+                           <setting name="AdcPriorityQueueMaxDepth" value="1"/>
+                           <setting name="AdcEnableStartStopGroupApi" value="true"/>
+                           <setting name="AdcGrpNotifCapability" value="false"/>
+                           <setting name="AdcHwTriggerApi" value="false"/>
+                           <setting name="AdcPriorityImplementation" value="ADC_PRIORITY_NONE"/>
+                           <setting name="AdcReadGroupApi" value="true"/>
+                           <setting name="AdcResultAlignment" value="ADC_ALIGN_RIGHT"/>
+                           <setting name="AdcVersionInfoApi" value="true"/>
+                           <array name="AdcLowPowerStatesSupport"/>
+                           <array name="AdcPowerStateAsynchTransitionMode"/>
+                           <array name="AdcEcucPartitionRef"/>
+                           <array name="AdcKernelEcucPartitionRef"/>
+                           <array name="AdcPowerStateConfig"/>
+                        </struct>
+                        <array name="AdcHwConfiguration">
+                           <struct name="0">
+                              <setting name="Name" value="AdcHwConfiguration_0"/>
+                              <setting name="AdcHwConfiguredId" value="ADC0"/>
+                              <setting name="AdcNormalInterruptEnable" value="false"/>
+                              <setting name="AdcInjectedInterruptEnable" value="false"/>
+                              <setting name="AdcFifoFullInterruptEnable" value="false"/>
+                              <setting name="CtuFifoOfInterruptEnable" value="false"/>
+                              <setting name="WdgThresholdEnable" value="false"/>
+                              <setting name="DmaTransferEnable" value="false"/>
+                           </struct>
+                        </array>
+                        <struct name="AdcPublishedInformation">
+                           <setting name="Name" value="AdcPublishedInformation"/>
+                           <setting name="AdcChannelValueSigned" value="false"/>
+                           <setting name="AdcGroupFirstChannelFixed" value="false"/>
+                           <setting name="AdcMaxChannelResolution" value="14"/>
+                        </struct>
+                        <struct name="CommonPublishedInformation">
+                           <setting name="Name" value="CommonPublishedInformation"/>
+                           <setting name="ArReleaseMajorVersion" value="4"/>
+                           <setting name="ArReleaseMinorVersion" value="9"/>
+                           <setting name="ArReleaseRevisionVersion" value="0"/>
+                           <setting name="ModuleId" value="123"/>
+                           <setting name="SwMajorVersion" value="7"/>
+                           <setting name="SwMinorVersion" value="0"/>
+                           <setting name="SwPatchVersion" value="0"/>
+                           <setting name="VendorApiInfix" value=""/>
+                           <setting name="VendorId" value="43"/>
+                        </struct>
+                        <struct name="AutosarExt">
+                           <setting name="Name" value="AutosarExt"/>
+                           <setting name="AdcTimeoutMethod" value="OSIF_COUNTER_DUMMY"/>
+                           <setting name="AdcTimeoutVal" value="100000"/>
+                           <setting name="AdcSarEnable" value="true"/>
+                           <setting name="AdcSarIpDevErrorDetect" value="false"/>
+                           <setting name="SdadcEnable" value="false"/>
+                           <setting name="SdadcIpDevErrorDetect" value="false"/>
+                           <setting name="SdadcDspssEnable" value="false"/>
+                           <setting name="SdadcDspssErrorNotifCapability" value="false"/>
+                           <setting name="SdAdcDspssSchedMode" value="DSPSS_SAMPLE_THRESHOLD_MODE"/>
+                           <array name="SdadcDspssInitDmaChannelId"/>
+                           <setting name="BctuIpDevErrorDetect" value="false"/>
+                           <setting name="AdcMultiPartitionSupport" value="false"/>
+                           <setting name="AdcMaxPartitions" value="1"/>
+                           <setting name="AdcEnableGroupDependentChannelNames" value="false"/>
+                           <setting name="AdcBypassAbortChainCheck" value="false"/>
+                           <setting name="AdcConvTimeOnce" value="false"/>
+                           <setting name="AdcOptimizeOneShotHwTriggerConversions" value="false"/>
+                           <setting name="AdcOptimizeDmaStreamingGroups" value="false"/>
+                           <setting name="AdcPreSamplingOnce" value="true"/>
+                           <setting name="AdcEnableInitialNotification" value="false"/>
+                           <setting name="AdcEnableDmaTransferMode" value="false"/>
+                           <setting name="AdcEnableDmaErrorNotification" value="false"/>
+                           <setting name="AdcUseSoftwareInjectedGroups" value="false"/>
+                           <setting name="AdcUseHardwareNormalGroups" value="false"/>
+                           <setting name="AdcEnableUserModeSupport" value="false"/>
+                           <setting name="CtuEnableDmaTransferMode" value="false"/>
+                           <setting name="AdcSetHwUnitPowerModeApi" value="false"/>
+                           <setting name="AdcEnableChDisableChApi" value="false"/>
+                           <setting name="AdcGetInjectedConvStatusApi" value="false"/>
+                           <setting name="AdcEnableThresholdConfigurationApi" value="false"/>
+                           <setting name="AdcEnableCtuTrigAutosarExtApi" value="false"/>
+                           <setting name="AdcCtuHardwareTriggerOptimization" value="false"/>
+                           <setting name="AdcEnableCtuControlModeApi" value="false"/>
+                           <setting name="AdcEnableWatchdogApi" value="false"/>
+                           <setting name="AdcEnableSetChannel" value="false"/>
+                           <setting name="AdcEnableDualClockMode" value="false"/>
+                           <setting name="AdcEnableCalibration" value="true"/>
+                           <setting name="AdcEnableAsyncCalibration" value="false"/>
+                           <setting name="AdcSetUserGainAndOffset" value="false"/>
+                           <setting name="AdcEnableApplyCalibration" value="false"/>
+                           <setting name="AdcEnableSelfTest" value="false"/>
+                           <setting name="AdcEnableReadRawDataApi" value="false"/>
+                           <setting name="AdcEnableGroupStreamingResultReorder" value="false"/>
+                           <setting name="AdcSarEnableTempsenseApi" value="false"/>
+                           <setting name="AdcSarPowerOnTempSense" value="false"/>
+                           <setting name="AdcSarTempSenseVsupply" value="53"/>
                         </struct>
                      </config_set>
                   </instance>

@@ -543,7 +543,7 @@
 	<storageModule moduleId="org.eclipse.cdt.core.LanguageSettingsProviders"/>
 	<storageModule moduleId="org.eclipse.embsys" parent_project="true" register_architecture="" register_board="---  none ---" register_chip="" register_core="" register_vendor=""/>
 	<storageModule moduleId="com.nxp.s32ds.cle.uct.core">
-		<sdkComponents>platform.driver.rte_uart;platform.driver.rte_dio;platform.driver.clock;platform.driver.rte_mcu;platform.driver.det;platform.driver.osif;platform.driver.rte_osif;platform.driver.rte_port;platform.driver.mcu;platform.driver.Platform;platform.driver.rte_platform;platform.os.freertos;platform.os.freertosCM7;platform.os.freertos_heap_1;platform.driver.rte_icu;platform.driver.uart;platform.driver.dio;platform.driver.icu;platform.driver.port;platform.driver.mcl;platform.driver.rte_mcl;platform.driver.Rm;platform.driver.rte_rm;platform.driver.spi;platform.driver.rte_spi;platform.driver.cdd_sbc_fs26;platform.driver.rte_cdd_sbc_fs26</sdkComponents>
+		<sdkComponents>platform.driver.rte_uart;platform.driver.rte_dio;platform.driver.clock;platform.driver.rte_mcu;platform.driver.det;platform.driver.osif;platform.driver.rte_osif;platform.driver.rte_port;platform.driver.mcu;platform.driver.Platform;platform.driver.rte_platform;platform.os.freertos;platform.os.freertosCM7;platform.driver.rte_icu;platform.driver.uart;platform.driver.dio;platform.driver.icu;platform.driver.port;platform.driver.mcl;platform.driver.rte_mcl;platform.driver.Rm;platform.driver.rte_rm;platform.driver.spi;platform.driver.rte_spi;platform.driver.cdd_sbc_fs26;platform.driver.rte_cdd_sbc_fs26;platform.driver.adc;platform.driver.rte_adc;platform.os.freertos_heap_4;platform.driver.wdg_fs26;platform.driver.wdgif;platform.driver.rte_wdg_fs26;platform.driver.gpt;platform.driver.rte_gpt</sdkComponents>
 	</storageModule>
 	<storageModule moduleId="com.nxp.s32ds.cle.uct.internal.core.toolchainSettings">
 		<COND_TOOLCHAIN_LIBRARIES/>
@@ -553,7 +553,7 @@
 		<COND_TOOLCHAIN_CUSTOM_OPTION/>
 	</storageModule>
 	<storageModule moduleId="com.nxp.s32ds.cle.uct.internal.core.toolchainScriptProfile">
-		<COND_TOOLCHAIN_COMPONENTS_OPTION>COPY=platform.driver.icu;platform.os.freertos_heap_1;platform.driver.Platform;platform.driver.clock;platform.driver.osif;platform.driver.mcu;platform.driver.port;platform.driver.dio;platform.driver.spi;platform.driver.cdd_sbc_fs26;platform.os.freertosCM7;platform.driver.uart;platform.os.freertos;platform.driver.mcl;platform.driver.Rm</COND_TOOLCHAIN_COMPONENTS_OPTION>
+		<COND_TOOLCHAIN_COMPONENTS_OPTION>COPY=platform.os.freertos_heap_4;platform.driver.icu;platform.driver.Platform;platform.driver.clock;platform.driver.adc;platform.driver.osif;platform.driver.mcu;platform.driver.port;platform.driver.dio;platform.driver.wdg_fs26;platform.driver.spi;platform.driver.cdd_sbc_fs26;platform.driver.gpt;platform.os.freertosCM7;platform.driver.uart;platform.os.freertos;platform.driver.mcl;platform.driver.Rm</COND_TOOLCHAIN_COMPONENTS_OPTION>
 	</storageModule>
 	<storageModule moduleId="org.eclipse.cdt.make.core.buildtargets"/>
 	<storageModule moduleId="refreshScope" versionNumber="2">
